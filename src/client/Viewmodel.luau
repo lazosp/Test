@@ -13,7 +13,8 @@ local W = Config.Weapon
 local RUN_SPEED = Config.Movement.RunSpeed
 
 -- Position des Griffs relativ zur Kamera
-local BASE_OFFSET = CFrame.new(0.5, -0.62, -1.0)
+-- (rechts unten, leicht zur Bildmitte gedreht, damit man die Seite der Waffe sieht)
+local BASE_OFFSET = CFrame.new(0.7, -0.72, -1.25) * CFrame.Angles(0, math.rad(6), 0)
 
 local GLOVE = Color3.fromRGB(30, 30, 32)
 local SLEEVE = Color3.fromRGB(70, 78, 58)

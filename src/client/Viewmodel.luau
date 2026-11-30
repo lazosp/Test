@@ -15,6 +15,11 @@ local RUN_SPEED = Config.Movement.RunSpeed
 -- Position des Griffs relativ zur Kamera
 -- (rechts unten, leicht zur Bildmitte gedreht, damit man die Seite der Waffe sieht)
 local BASE_OFFSET = CFrame.new(0.7, -0.72, -1.25) * CFrame.Angles(0, math.rad(6), 0)
+-- Beim Blender-Modell kommt die Position aus AK47MeshData (gleich wie im Vorschau-Render)
+local MeshData = require(Shared:WaitForChild("AK47MeshData"))
+local MESH_OFFSET = CFrame.new(MeshData.ViewmodelOffset)
+	* CFrame.Angles(0, math.rad(MeshData.ViewmodelYaw), math.rad(MeshData.ViewmodelRoll))
+local offset = BASE_OFFSET
 
 local GLOVE = Color3.fromRGB(30, 30, 32)
 local SLEEVE = Color3.fromRGB(70, 78, 58)
@@ -73,10 +78,16 @@ local function build(): Model
 	-- Rechte Hand am Pistolengriff, linke am Handschutz
 	local grip = AK47Model.GRIP_POINT
 	local guard = AK47Model.getLeftHandPoint(vm)
-	hand(vm, "RightHand", grip + Vector3.new(0.03, -0.02, 0.02), CFrame.Angles(math.rad(-15), 0, 0))
-	limb(vm, "RightForearm", grip + Vector3.new(0.06, -0.1, 0.12), grip + Vector3.new(0.45, -1.3, 1.0), 0.3, SLEEVE)
-	hand(vm, "LeftHand", guard + Vector3.new(-0.04, -0.08, 0), CFrame.Angles(0, 0, math.rad(20)))
-	limb(vm, "LeftForearm", guard + Vector3.new(-0.08, -0.15, 0.1), guard + Vector3.new(-0.6, -1.1, 0.95), 0.3, SLEEVE)
+	local arms = AK47Model.buildArms(vm)
+	if arms then
+		arms.Parent = vm -- realistische Hände aus Blender
+	else
+		hand(vm, "RightHand", grip + Vector3.new(0.03, -0.02, 0.02), CFrame.Angles(math.rad(-15), 0, 0))
+		limb(vm, "RightForearm", grip + Vector3.new(0.06, -0.1, 0.12), grip + Vector3.new(0.45, -1.3, 1.0), 0.3, SLEEVE)
+		hand(vm, "LeftHand", guard + Vector3.new(-0.04, -0.08, 0), CFrame.Angles(0, 0, math.rad(20)))
+		limb(vm, "LeftForearm", guard + Vector3.new(-0.08, -0.15, 0.1), guard + Vector3.new(-0.6, -1.1, 0.95), 0.3, SLEEVE)
+	end
+	offset = if AK47Model.usesMeshModel() then MESH_OFFSET else BASE_OFFSET
 
 	-- Mündungsfeuer
 	local f = Instance.new("Part")
@@ -192,7 +203,7 @@ function Viewmodel.update(dt: number, cameraCFrame: CFrame, move, mouseDelta: Ve
 
 	vm:PivotTo(
 		cameraCFrame
-			* BASE_OFFSET
+			* offset
 			* bob
 			* airOffset
 			* crouchCF

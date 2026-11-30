@@ -7,6 +7,8 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local MeshData = require(script.Parent:WaitForChild("AK47MeshData"))
+
 local AK47Model = {}
 
 local WOOD = Color3.fromRGB(122, 64, 32)
@@ -78,26 +80,71 @@ end
 
 -- Eigenes, realistisches Modell (MeshParts mit Texturen) verwenden, falls vorhanden:
 --   ReplicatedStorage > Assets > AK47 (Model)
+-- Variante 1: das Blender-Modell aus assets/ak47/AK47.fbx (MeshParts "Receiver", "Barrel",
+--   "Wood", "Mag"). Griff, Mündung und Größe kommen dann automatisch aus AK47MeshData.
+-- Variante 2: ein beliebiges anderes Modell mit
 --     Handle      Part/MeshPart (direktes Kind!), sitzt am Pistolengriff, Lauf zeigt nach -Z
 --     Muzzle      Attachment an der Laufmündung (irgendwo im Modell)
 --     LeftHand    Attachment am Handschutz (optional, Position der linken Hand)
 --     Mag         alle Magazin-Teile so benennen (optional, für die Nachlade-Animation)
-local function getCustomModel(): Model?
+local function getAsset(name: string): Model?
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	local custom = assets and assets:FindFirstChild("AK47")
-	if custom and custom:IsA("Model") then
-		if custom:FindFirstChild("Handle") and custom.Handle:IsA("BasePart") then
+	local asset = assets and assets:FindFirstChild(name)
+	return if asset and asset:IsA("Model") then asset else nil
+end
+
+local function getCustomModel(): Model?
+	local custom = getAsset("AK47")
+	if custom then
+		local handle = custom:FindFirstChild("Handle")
+		local receiver = custom:FindFirstChild("Receiver", true)
+		if (handle and handle:IsA("BasePart")) or (receiver and receiver:IsA("BasePart")) then
 			return custom
 		end
-		warn("[AK47] Assets.AK47 braucht ein direktes Kind 'Handle' (Part/MeshPart) – nutze Part-Modell.")
+		warn("[AK47] Assets.AK47 braucht ein Teil 'Handle' oder 'Receiver' – nutze Part-Modell.")
 	end
 	return nil
+end
+
+-- true, wenn das Blender-Modell (mit "Receiver") benutzt wird
+function AK47Model.usesMeshModel(): boolean
+	local custom = getCustomModel()
+	return custom ~= nil and custom:FindFirstChild("Handle") == nil
 end
 
 local function buildFromCustom(custom: Model, anchored: boolean): Model
 	local model = custom:Clone()
 	model.Name = "AK47"
-	local handle = model:FindFirstChild("Handle") :: BasePart
+	for _, inst in model:GetDescendants() do
+		if inst:IsA("Script") or inst:IsA("LocalScript") then
+			inst:Destroy() -- keine fremden Skripte aus importierten Modellen ausführen
+		end
+	end
+
+	local handle = model:FindFirstChild("Handle") :: BasePart?
+	if not handle then
+		-- Blender-Modell: Handle & Mündung aus den exportierten Maßen erzeugen
+		local receiver = model:FindFirstChild("Receiver", true) :: BasePart
+		local ratio = receiver.Size.Magnitude / MeshData.ReceiverSize.Magnitude
+		if math.abs(ratio - 1) > 0.03 then
+			model:ScaleTo(model:GetScale() / ratio) -- falls der Import eine andere Einheit benutzt hat
+		end
+		local newHandle = Instance.new("Part")
+		newHandle.Name = "Handle"
+		newHandle.Size = Vector3.new(0.2, 0.2, 0.2)
+		newHandle.Transparency = 1
+		newHandle.CFrame = receiver.CFrame * CFrame.new(MeshData.GripOffset)
+		newHandle.Parent = model
+		if not model:FindFirstChild("Muzzle", true) then
+			local muzzle = Instance.new("Attachment")
+			muzzle.Name = "Muzzle"
+			muzzle.Position = MeshData.MuzzleOffset - MeshData.GripOffset
+			muzzle.Parent = newHandle
+		end
+		handle = newHandle
+	end
+	assert(handle)
+
 	model.PrimaryPart = handle
 	-- Griff an dieselbe Stelle wie beim Part-Modell setzen, damit Hände & Viewmodel passen
 	model:PivotTo(CFrame.new(AK47Model.GRIP_POINT))
@@ -111,8 +158,6 @@ local function buildFromCustom(custom: Model, anchored: boolean): Model
 				weld.Part1 = inst
 				weld.Parent = inst
 			end
-		elseif inst:IsA("Script") or inst:IsA("LocalScript") then
-			inst:Destroy() -- keine fremden Skripte aus importierten Modellen ausführen
 		end
 	end
 
@@ -123,6 +168,38 @@ local function buildFromCustom(custom: Model, anchored: boolean): Model
 		muzzle.Parent = handle
 	end
 	return model
+end
+
+-- Hände/Ärmel aus Blender (assets/arms/Arms.fbx) passend an die Waffe setzen.
+-- Gibt nil zurück, wenn kein Arms-Modell vorhanden ist (dann nutzt das Viewmodel Block-Hände).
+function AK47Model.buildArms(gun: Model): Model?
+	local asset = getAsset("Arms")
+	local receiver = gun:FindFirstChild("Receiver", true)
+	if not asset or not (receiver and receiver:IsA("BasePart")) then
+		return nil
+	end
+	local arms = asset:Clone()
+	local ref = arms:FindFirstChild("ArmsRef", true)
+	if not (ref and ref:IsA("BasePart")) then
+		warn("[AK47] Assets.Arms braucht das Teil 'ArmsRef'.")
+		return nil
+	end
+	local ratio = ref.Size.Magnitude / MeshData.ArmsRefSize.Magnitude
+	if math.abs(ratio - 1) > 0.03 then
+		arms:ScaleTo(arms:GetScale() / ratio)
+	end
+	-- ArmsRef sitzt im Blender-Modell genau in der Mitte des Receivers
+	arms:PivotTo(receiver.CFrame * ref.CFrame:ToObjectSpace(arms:GetPivot()))
+	for _, inst in arms:GetDescendants() do
+		if inst:IsA("BasePart") then
+			setupPart(inst, true)
+			inst.CastShadow = false
+		elseif inst:IsA("Script") or inst:IsA("LocalScript") then
+			inst:Destroy()
+		end
+	end
+	ref.Transparency = 1
+	return arms
 end
 
 -- Findet das Mündungs-Attachment (egal wo im Modell / Tool)

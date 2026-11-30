@@ -4,6 +4,8 @@ Ein Taktik-Shooter-Prototyp in Luau mit realistischer Bewegung, Spraymustern und
 Aktuell ist es ein **Übungsmodus**: Du spawnst mit einer AK in der Arena und kannst auf
 Übungspuppen (und andere Spieler) schießen.
 
+![AK-47 Vorschau](docs/ak47-vorschau.png)
+
 ## Steuerung
 
 | Taste | Aktion |

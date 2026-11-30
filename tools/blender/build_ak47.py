@@ -33,7 +33,7 @@ TEX = 512 if QUICK else 1024
 STUD = 0.28  # 1 Stud = 0,28 m
 # Position des Griffs relativ zur Kamera im Spiel (Studs) + Drehung (Grad: Gieren, Rollen).
 # Wird auch in AK47MeshData.luau geschrieben, damit Spiel und Vorschau übereinstimmen.
-_vm = [float(v) for v in os.environ.get("VM", "0.7,-0.72,-1.25,6,0").split(",")]
+_vm = [float(v) for v in os.environ.get("VM", "0.5,-0.5,-0.8,3,-3").split(",")]
 VM_OFFSET, VM_YAW, VM_ROLL = Vector(_vm[:3]), _vm[3], _vm[4]
 TRI_LIMIT = 19000  # Roblox-Limit pro MeshPart ist 20k Dreiecke
 
@@ -926,16 +926,16 @@ if RENDER:
         return Vector((v.x, -v.z, v.y))
 
     # Roblox: HandleCFrame = Kamera * CFrame.new(VM_OFFSET) * Angles(0, yaw, roll)
-    off = VM_OFFSET * STUD
-    rot = Matrix.Rotation(math.radians(VM_YAW), 3, "Y") @ Matrix.Rotation(math.radians(VM_ROLL), 3, "Z")
-    cam_rot_rbx = rot.inverted()  # Kamera-Ausrichtung relativ zur Waffe
-    cam_rbx = to_rbx(GRIP_POINT) - cam_rot_rbx @ off
-    ground.location = (0, 0, to_bl(cam_rbx).z - 4.5 * STUD)  # Augenhöhe ≈ 4,5 Studs über dem Boden
-    cam.location = to_bl(cam_rbx)
-    # Roblox-Kameraachsen -> Blender-Achsen
-    conv = Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0)))  # rbx -> blender
-    cam_basis = conv @ cam_rot_rbx  # Spalten: Kamera X/Y/Z in Blender
-    cam.rotation_euler = cam_basis.to_euler()
+    # Die Kamera bleibt waagerecht im Ursprung; Waffe & Hände werden davor gesetzt (wie im Spiel).
+    conv = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))  # Roblox -> Blender
+    rot = (Matrix.Rotation(math.radians(VM_YAW), 4, "Y") @ Matrix.Rotation(math.radians(VM_ROLL), 4, "Z"))
+    m_rbx = Matrix.Translation(VM_OFFSET * STUD) @ rot @ Matrix.Translation(-to_rbx(GRIP_POINT))
+    m_bl = conv @ m_rbx @ conv.inverted()
+    for ob in list(gun.values()) + list(arms.values()):
+        ob.matrix_world = m_bl @ ob.matrix_world
+    cam.location = (0, 0, 0)
+    cam.rotation_euler = Euler((math.radians(90), 0, 0))  # waagerecht nach vorne (+Y)
+    ground.location = (0, 0, -4.5 * STUD)  # Augenhöhe ≈ 4,5 Studs über dem Boden
     cam_data.lens_unit = "FOV"
     cam_data.sensor_fit = "VERTICAL"
     cam_data.angle = math.radians(75)
@@ -952,6 +952,7 @@ def to_rbx_studs(v):
 
 
 for ob in list(gun.values()) + list(arms.values()):
+    ob.matrix_world = Matrix.Identity(4)  # Vorschau-Verschiebung zurücksetzen
     ob.data.transform(Matrix.Scale(1 / STUD, 4))
 
 

@@ -83,30 +83,45 @@ Ohne Rojo: Jede Datei als Script, LocalScript oder ModuleScript an den oben ange
 kopieren. `.server.luau` wird ein Script, `.client.luau` ein LocalScript, alles andere ein
 ModuleScript. Der Name ist der Dateiname ohne Endung.
 
-## Realistisches Waffenmodell einbauen
+## Realistische AK-47 & Hände (Blender)
 
-Die mitgelieferte AK ist aus einfachen Parts gebaut (Platzhalter). Für einen realistischen Look
-braucht man ein **3D-Mesh mit PBR-Texturen** (Farbe, Normal Map, Rauheit, Metall). Das Spiel
-nutzt so ein Modell automatisch, sobald es da ist:
+`tools/blender/build_ak47.py` erzeugt die AK-47 und die First-Person-Hände komplett per Skript
+in Blender: Modellierung, gebackene PBR-Texturen (Farbe, Normal, Rauheit, Metall) und FBX-Export.
 
-1. Modell besorgen: selbst in **Blender** modellieren oder ein Modell mit passender Lizenz nehmen
-   (z. B. CC0/CC-BY auf Sketchfab oder aus dem Roblox Creator Store).
-   **Keine Modelle aus anderen Spielen** (z. B. CS:GO) – die gehören den Herstellern und
-   Roblox entfernt solche Inhalte.
-2. In Studio: **Datei → Importieren → 3D** (`.fbx` / `.obj`). Texturen über eine
-   `SurfaceAppearance` an den MeshParts einstellen.
-3. Unter `ReplicatedStorage` einen Ordner **`Assets`** anlegen und das Modell als **`AK47`** hineinlegen.
-4. Im Modell:
-   - **`Handle`**: Part/MeshPart als direktes Kind, sitzt am **Pistolengriff**,
-     der Lauf zeigt in Richtung **-Z** (Vorderseite des Handles).
-   - **`Muzzle`**: Attachment an der Laufmündung (für Mündungsfeuer & Leuchtspur).
-   - **`LeftHand`** (optional): Attachment am Handschutz, dort greift die linke Hand.
-   - **`Mag`** (optional): Magazin-Teile so benennen (oder in ein Model `Mag` packen),
-     dann verschwindet das Magazin beim Nachladen.
-5. Größe: echte AK ≈ 0,9 m ≈ **3,2–4 Studs** lang.
+| Datei | Inhalt |
+|---|---|
+| `assets/ak47/AK47.fbx` | Waffe: MeshParts `Receiver`, `Barrel`, `Wood`, `Mag` |
+| `assets/ak47/textures/` | Texturen pro MeshPart (`_Color`, `_Normal`, `_Roughness`, `_Metalness`) |
+| `assets/arms/Arms.fbx` | Hände: MeshParts `Gloves`, `Sleeves`, `ArmsRef` (unsichtbarer Ausrichtungspunkt) |
+| `assets/arms/textures/` | Texturen der Hände |
+| `src/shared/AK47MeshData.luau` | Maße & Viewmodel-Position (automatisch erzeugt) |
+| `docs/ak47-render-*.png` | Vorschaubilder |
 
-Für den Look außerdem empfohlen: `Lighting.Technology = Future`, `EnvironmentSpecularScale` und
-`EnvironmentDiffuseScale` auf 1, sowie realistische Hände/Ärmel als Mesh.
+![Vorschau First Person](docs/ak47-render-firstperson.png)
+
+### In Roblox Studio einbauen
+
+1. **Datei → Importieren → 3D** und `assets/ak47/AK47.fbx` wählen.
+   Im Import-Fenster: *Scale Unit* = **Stud** (falls die Größe nicht stimmt, rechnet das Spiel
+   automatisch nach). Mehrere Meshes **nicht** zusammenführen.
+2. Das importierte Model in **`AK47`** umbenennen und in einen Ordner **`ReplicatedStorage/Assets`** legen.
+3. Dasselbe mit `assets/arms/Arms.fbx` → Model **`Arms`** in `ReplicatedStorage/Assets`.
+4. **Texturen prüfen:** Jedes MeshPart braucht eine `SurfaceAppearance` mit den vier Bildern aus
+   dem `textures`-Ordner (ColorMap, NormalMap, RoughnessMap, MetalnessMap). Wenn der Importer sie
+   nicht automatisch angelegt hat: Bilder über den **Asset Manager** hochladen und die IDs eintragen.
+5. **Beleuchtung:** `Lighting.Technology = Future` für realistische Reflexionen.
+6. Spielen – das Spiel findet die Modelle automatisch. Ohne sie wird die Part-AK benutzt.
+
+### Modell neu erzeugen / ändern
+
+```
+pip install bpy                                    # Blender als Python-Modul (Python 3.13)
+python tools/blender/build_ak47.py .               # volle Qualität (~10 min)
+python tools/blender/build_ak47.py . --quick       # schnelle Vorschau
+VM="0.5,-0.5,-0.8,3,-3" python tools/blender/build_ak47.py .   # Waffenposition (x,y,z,Gieren,Rollen)
+```
+
+Oder in Blender: `blender -b -P tools/blender/build_ak47.py -- .`
 
 ## Sounds hinzufügen
 

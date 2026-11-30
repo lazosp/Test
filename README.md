@@ -83,6 +83,31 @@ Ohne Rojo: Jede Datei als Script, LocalScript oder ModuleScript an den oben ange
 kopieren. `.server.luau` wird ein Script, `.client.luau` ein LocalScript, alles andere ein
 ModuleScript. Der Name ist der Dateiname ohne Endung.
 
+## Realistisches Waffenmodell einbauen
+
+Die mitgelieferte AK ist aus einfachen Parts gebaut (Platzhalter). Für einen realistischen Look
+braucht man ein **3D-Mesh mit PBR-Texturen** (Farbe, Normal Map, Rauheit, Metall). Das Spiel
+nutzt so ein Modell automatisch, sobald es da ist:
+
+1. Modell besorgen: selbst in **Blender** modellieren oder ein Modell mit passender Lizenz nehmen
+   (z. B. CC0/CC-BY auf Sketchfab oder aus dem Roblox Creator Store).
+   **Keine Modelle aus anderen Spielen** (z. B. CS:GO) – die gehören den Herstellern und
+   Roblox entfernt solche Inhalte.
+2. In Studio: **Datei → Importieren → 3D** (`.fbx` / `.obj`). Texturen über eine
+   `SurfaceAppearance` an den MeshParts einstellen.
+3. Unter `ReplicatedStorage` einen Ordner **`Assets`** anlegen und das Modell als **`AK47`** hineinlegen.
+4. Im Modell:
+   - **`Handle`**: Part/MeshPart als direktes Kind, sitzt am **Pistolengriff**,
+     der Lauf zeigt in Richtung **-Z** (Vorderseite des Handles).
+   - **`Muzzle`**: Attachment an der Laufmündung (für Mündungsfeuer & Leuchtspur).
+   - **`LeftHand`** (optional): Attachment am Handschutz, dort greift die linke Hand.
+   - **`Mag`** (optional): Magazin-Teile so benennen (oder in ein Model `Mag` packen),
+     dann verschwindet das Magazin beim Nachladen.
+5. Größe: echte AK ≈ 0,9 m ≈ **3,2–4 Studs** lang.
+
+Für den Look außerdem empfohlen: `Lighting.Technology = Future`, `EnvironmentSpecularScale` und
+`EnvironmentDiffuseScale` auf 1, sowie realistische Hände/Ärmel als Mesh.
+
 ## Sounds hinzufügen
 
 Aus Lizenzgründen sind keine Sounds dabei. Such dir im **Creator Store** (Toolbox → Audio)

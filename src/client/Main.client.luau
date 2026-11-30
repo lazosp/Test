@@ -10,6 +10,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local AK47Model = require(Shared:WaitForChild("AK47Model"))
 
 local CameraController = require(script.Parent:WaitForChild("CameraController"))
 local MovementController = require(script.Parent:WaitForChild("MovementController"))
@@ -79,9 +80,8 @@ Remotes.Tracer.OnClientEvent:Connect(function(shooter: Player, from: Vector3, to
 	Effects.impact(to, normal, hitCharacter)
 	Effects.soundAt(Config.Sounds.Fire, from, 0.8)
 	local tool = shooter.Character and shooter.Character:FindFirstChild(W.Name)
-	local handle = tool and tool:FindFirstChild("Handle")
-	local muzzle = handle and handle:FindFirstChild("Muzzle")
-	if muzzle and muzzle:IsA("Attachment") then
+	local muzzle = tool and AK47Model.getMuzzle(tool)
+	if muzzle then
 		Effects.worldFlash(muzzle)
 	end
 end)

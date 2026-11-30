@@ -72,7 +72,7 @@ local function build(): Model
 
 	-- Rechte Hand am Pistolengriff, linke am Handschutz
 	local grip = AK47Model.GRIP_POINT
-	local guard = AK47Model.HANDGUARD_POINT
+	local guard = AK47Model.getLeftHandPoint(vm)
 	hand(vm, "RightHand", grip + Vector3.new(0.03, -0.02, 0.02), CFrame.Angles(math.rad(-15), 0, 0))
 	limb(vm, "RightForearm", grip + Vector3.new(0.06, -0.1, 0.12), grip + Vector3.new(0.45, -1.3, 1.0), 0.3, SLEEVE)
 	hand(vm, "LeftHand", guard + Vector3.new(-0.04, -0.08, 0), CFrame.Angles(0, 0, math.rad(20)))
@@ -82,7 +82,9 @@ local function build(): Model
 	local f = Instance.new("Part")
 	f.Name = "Flash"
 	f.Size = Vector3.new(0.3, 0.3, 0.55)
-	f.CFrame = CFrame.new(AK47Model.MUZZLE_POINT + Vector3.new(0, 0, -0.25))
+	local muzzleAttachment = AK47Model.getMuzzle(vm)
+	local muzzlePoint = if muzzleAttachment then muzzleAttachment.WorldPosition else AK47Model.MUZZLE_POINT
+	f.CFrame = CFrame.new(muzzlePoint + Vector3.new(0, 0, -0.25))
 	f.Color = Color3.fromRGB(255, 190, 90)
 	f.Material = Enum.Material.Neon
 	f.Transparency = 1
@@ -105,7 +107,7 @@ local function build(): Model
 	for _, part in vm:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.CastShadow = false
-			if part.Name == "Mag" then
+			if part.Name == "Mag" or part:FindFirstAncestor("Mag") then
 				table.insert(magParts, part)
 			end
 		end
@@ -127,8 +129,7 @@ function Viewmodel.onShot()
 end
 
 function Viewmodel.getMuzzlePosition(): Vector3?
-	local handle = model and model.PrimaryPart
-	local muzzle = handle and handle:FindFirstChild("Muzzle") :: Attachment?
+	local muzzle = model and AK47Model.getMuzzle(model)
 	return muzzle and muzzle.WorldPosition
 end
 

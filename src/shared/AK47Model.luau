@@ -5,6 +5,8 @@
 -- Koordinaten: Lauf zeigt nach -Z, oben ist +Y. Ursprung = Gehäuse.
 -- Gesamtlänge ≈ 4 Studs (≈ 0,9 m wie das Original mit Holzschaft).
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local AK47Model = {}
 
 local WOOD = Color3.fromRGB(122, 64, 32)
@@ -74,9 +76,79 @@ local function setupPart(part: BasePart, anchored: boolean)
 	part.BottomSurface = Enum.SurfaceType.Smooth
 end
 
+-- Eigenes, realistisches Modell (MeshParts mit Texturen) verwenden, falls vorhanden:
+--   ReplicatedStorage > Assets > AK47 (Model)
+--     Handle      Part/MeshPart (direktes Kind!), sitzt am Pistolengriff, Lauf zeigt nach -Z
+--     Muzzle      Attachment an der Laufmündung (irgendwo im Modell)
+--     LeftHand    Attachment am Handschutz (optional, Position der linken Hand)
+--     Mag         alle Magazin-Teile so benennen (optional, für die Nachlade-Animation)
+local function getCustomModel(): Model?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local custom = assets and assets:FindFirstChild("AK47")
+	if custom and custom:IsA("Model") then
+		if custom:FindFirstChild("Handle") and custom.Handle:IsA("BasePart") then
+			return custom
+		end
+		warn("[AK47] Assets.AK47 braucht ein direktes Kind 'Handle' (Part/MeshPart) – nutze Part-Modell.")
+	end
+	return nil
+end
+
+local function buildFromCustom(custom: Model, anchored: boolean): Model
+	local model = custom:Clone()
+	model.Name = "AK47"
+	local handle = model:FindFirstChild("Handle") :: BasePart
+	model.PrimaryPart = handle
+	-- Griff an dieselbe Stelle wie beim Part-Modell setzen, damit Hände & Viewmodel passen
+	model:PivotTo(CFrame.new(AK47Model.GRIP_POINT))
+
+	for _, inst in model:GetDescendants() do
+		if inst:IsA("BasePart") then
+			setupPart(inst, anchored)
+			if not anchored and inst ~= handle then
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0 = handle
+				weld.Part1 = inst
+				weld.Parent = inst
+			end
+		elseif inst:IsA("Script") or inst:IsA("LocalScript") then
+			inst:Destroy() -- keine fremden Skripte aus importierten Modellen ausführen
+		end
+	end
+
+	if not model:FindFirstChild("Muzzle", true) then
+		local muzzle = Instance.new("Attachment")
+		muzzle.Name = "Muzzle"
+		muzzle.Position = AK47Model.MUZZLE_POINT - AK47Model.GRIP_POINT
+		muzzle.Parent = handle
+	end
+	return model
+end
+
+-- Findet das Mündungs-Attachment (egal wo im Modell / Tool)
+function AK47Model.getMuzzle(container: Instance): Attachment?
+	local muzzle = container:FindFirstChild("Muzzle", true)
+	return if muzzle and muzzle:IsA("Attachment") then muzzle else nil
+end
+
+-- Position der linken Hand im Waffen-Koordinatensystem
+function AK47Model.getLeftHandPoint(model: Model): Vector3
+	local attachment = model:FindFirstChild("LeftHand", true)
+	if attachment and attachment:IsA("Attachment") then
+		return attachment.WorldPosition
+	end
+	return AK47Model.HANDGUARD_POINT
+end
+
 -- anchored = true  -> für das Viewmodel (wird jeden Frame bewegt)
 -- anchored = false -> für das Tool (alle Teile sind an "Handle" geschweißt)
+-- Nutzt automatisch ein eigenes Modell aus ReplicatedStorage.Assets.AK47, falls vorhanden.
 function AK47Model.build(anchored: boolean): Model
+	local custom = getCustomModel()
+	if custom then
+		return buildFromCustom(custom, anchored)
+	end
+
 	local model = Instance.new("Model")
 	model.Name = "AK47"
 

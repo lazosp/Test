@@ -150,8 +150,7 @@ local function onFire(player: Player, origin: any, direction: any)
 	end
 
 	-- Effekte für alle anderen Spieler (der Schütze zeichnet seine sofort lokal)
-	local handle = tool:FindFirstChild("Handle")
-	local muzzle = handle and handle:FindFirstChild("Muzzle") :: Attachment?
+	local muzzle = AK47Model.getMuzzle(tool)
 	local from = if muzzle then muzzle.WorldPosition else origin
 	local normal = if result then result.Normal else nil
 	for _, other in Players:GetPlayers() do

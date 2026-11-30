@@ -1,0 +1,2 @@
+-- Dieses leere Skript ersetzt Robloxs Standard-"Health"-Skript
+-- und schaltet damit die automatische Lebensregeneration ab.

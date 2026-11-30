@@ -1,0 +1,122 @@
+-- Baut eine AK-47 aus einfachen Parts (Holzschaft, Stahlgehäuse, gebogenes Magazin).
+-- Wird für die Waffe in der Hand (Tool, für andere Spieler sichtbar)
+-- und für das First-Person-Viewmodel benutzt.
+--
+-- Koordinaten: Lauf zeigt nach -Z, oben ist +Y. Ursprung = Gehäuse.
+-- Gesamtlänge ≈ 4 Studs (≈ 0,9 m wie das Original mit Holzschaft).
+
+local AK47Model = {}
+
+local WOOD = Color3.fromRGB(122, 64, 32)
+local WOOD_DARK = Color3.fromRGB(92, 48, 24)
+local STEEL = Color3.fromRGB(38, 38, 42)
+local STEEL_LIGHT = Color3.fromRGB(62, 62, 68)
+
+local METAL = Enum.Material.Metal
+local WOODMAT = Enum.Material.Wood
+local CYL = Enum.PartType.Cylinder
+
+AK47Model.GRIP_POINT = Vector3.new(0, -0.25, 0.08) -- hier hält die rechte Hand
+AK47Model.HANDGUARD_POINT = Vector3.new(0, -0.05, -1.2) -- hier hält die linke Hand
+AK47Model.MUZZLE_POINT = Vector3.new(0, 0.1, -2.62)
+
+-- { Name, Größe, Position, Rotation in Grad (X,Y,Z) oder nil, Farbe, Material, Form }
+-- Zylinder liegen in Roblox entlang der X-Achse, daher Rotation (0, 90, 0) für Läufe.
+local SPECS = {
+	-- Gehäuse
+	{ "Receiver", Vector3.new(0.22, 0.26, 1.15), Vector3.new(0, 0.05, -0.25), nil, STEEL, METAL },
+	{ "DustCover", Vector3.new(0.2, 0.1, 1.0), Vector3.new(0, 0.22, -0.2), nil, STEEL_LIGHT, METAL },
+	{ "RearSight", Vector3.new(0.12, 0.08, 0.16), Vector3.new(0, 0.26, -0.86), nil, STEEL, METAL },
+	{ "FrontTrunnion", Vector3.new(0.2, 0.22, 0.12), Vector3.new(0, 0.1, -0.86), nil, STEEL, METAL },
+	{ "RearTrunnion", Vector3.new(0.18, 0.22, 0.1), Vector3.new(0, 0.05, 0.34), nil, STEEL, METAL },
+	{ "ChargingHandle", Vector3.new(0.14, 0.05, 0.06), Vector3.new(0.15, 0.14, -0.62), nil, STEEL_LIGHT, METAL },
+	{ "Selector", Vector3.new(0.02, 0.07, 0.42), Vector3.new(0.12, 0.1, -0.12), nil, STEEL_LIGHT, METAL },
+
+	-- Lauf & Gasrohr
+	{ "Barrel", Vector3.new(1.55, 0.09, 0.09), Vector3.new(0, 0.1, -1.6), Vector3.new(0, 90, 0), STEEL, METAL, CYL },
+	{ "GasTube", Vector3.new(0.9, 0.1, 0.1), Vector3.new(0, 0.24, -1.3), Vector3.new(0, 90, 0), STEEL, METAL, CYL },
+	{ "GasBlock", Vector3.new(0.13, 0.22, 0.12), Vector3.new(0, 0.17, -1.68), nil, STEEL, METAL },
+	{ "FrontSightBase", Vector3.new(0.12, 0.14, 0.14), Vector3.new(0, 0.16, -2.1), nil, STEEL, METAL },
+	{ "FrontSightPost", Vector3.new(0.03, 0.14, 0.03), Vector3.new(0, 0.29, -2.1), nil, STEEL, METAL },
+	{ "FrontSightEarL", Vector3.new(0.02, 0.12, 0.05), Vector3.new(-0.05, 0.28, -2.1), nil, STEEL, METAL },
+	{ "FrontSightEarR", Vector3.new(0.02, 0.12, 0.05), Vector3.new(0.05, 0.28, -2.1), nil, STEEL, METAL },
+	{ "MuzzleBrake", Vector3.new(0.24, 0.13, 0.13), Vector3.new(0, 0.1, -2.48), Vector3.new(0, 90, 0), STEEL, METAL, CYL },
+
+	-- Handschutz (Holz)
+	{ "LowerHandguard", Vector3.new(0.21, 0.2, 0.6), Vector3.new(0, 0.03, -1.2), nil, WOOD, WOODMAT },
+	{ "UpperHandguard", Vector3.new(0.17, 0.11, 0.48), Vector3.new(0, 0.25, -1.12), nil, WOOD, WOODMAT },
+
+	-- Griff & Abzug
+	{ "PistolGrip", Vector3.new(0.17, 0.48, 0.22), Vector3.new(0, -0.27, 0.08), Vector3.new(-15, 0, 0), WOOD_DARK, WOODMAT },
+	{ "TriggerGuard", Vector3.new(0.05, 0.04, 0.34), Vector3.new(0, -0.17, -0.17), nil, STEEL, METAL },
+	{ "TriggerGuardFront", Vector3.new(0.05, 0.1, 0.04), Vector3.new(0, -0.12, -0.33), nil, STEEL, METAL },
+	{ "Trigger", Vector3.new(0.03, 0.1, 0.03), Vector3.new(0, -0.1, -0.1), Vector3.new(10, 0, 0), STEEL, METAL },
+
+	-- Gebogenes Magazin (vier Segmente)
+	{ "Mag", Vector3.new(0.15, 0.3, 0.27), Vector3.new(0, -0.22, -0.5), Vector3.new(10, 0, 0), STEEL_LIGHT, METAL },
+	{ "Mag", Vector3.new(0.15, 0.3, 0.26), Vector3.new(0, -0.5, -0.58), Vector3.new(22, 0, 0), STEEL_LIGHT, METAL },
+	{ "Mag", Vector3.new(0.15, 0.3, 0.25), Vector3.new(0, -0.76, -0.71), Vector3.new(34, 0, 0), STEEL_LIGHT, METAL },
+	{ "Mag", Vector3.new(0.17, 0.05, 0.27), Vector3.new(0, -0.89, -0.8), Vector3.new(34, 0, 0), STEEL, METAL },
+
+	-- Schaft (Holz)
+	{ "StockFront", Vector3.new(0.15, 0.22, 0.55), Vector3.new(0, 0, 0.58), Vector3.new(8, 0, 0), WOOD, WOODMAT },
+	{ "StockRear", Vector3.new(0.16, 0.42, 0.6), Vector3.new(0, -0.12, 1.1), Vector3.new(8, 0, 0), WOOD, WOODMAT },
+	{ "ButtPlate", Vector3.new(0.17, 0.44, 0.06), Vector3.new(0, -0.16, 1.42), Vector3.new(8, 0, 0), STEEL, METAL },
+}
+
+local function setupPart(part: BasePart, anchored: boolean)
+	part.Anchored = anchored
+	part.CanCollide = false
+	part.CanQuery = false -- Kugeln sollen durch Waffen hindurchgehen
+	part.CanTouch = false
+	part.Massless = true
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+end
+
+-- anchored = true  -> für das Viewmodel (wird jeden Frame bewegt)
+-- anchored = false -> für das Tool (alle Teile sind an "Handle" geschweißt)
+function AK47Model.build(anchored: boolean): Model
+	local model = Instance.new("Model")
+	model.Name = "AK47"
+
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Size = Vector3.new(0.2, 0.2, 0.2)
+	handle.CFrame = CFrame.new(AK47Model.GRIP_POINT)
+	handle.Transparency = 1
+	setupPart(handle, anchored)
+	handle.Parent = model
+
+	for _, spec in SPECS do
+		local part = Instance.new("Part")
+		part.Name = spec[1]
+		if spec[7] then
+			part.Shape = spec[7]
+		end
+		part.Size = spec[2]
+		local rot: Vector3 = spec[4] or Vector3.zero
+		part.CFrame = CFrame.new(spec[3]) * CFrame.Angles(math.rad(rot.X), math.rad(rot.Y), math.rad(rot.Z))
+		part.Color = spec[5]
+		part.Material = spec[6]
+		setupPart(part, anchored)
+		part.Parent = model
+
+		if not anchored then
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = handle
+			weld.Part1 = part
+			weld.Parent = part
+		end
+	end
+
+	local muzzle = Instance.new("Attachment")
+	muzzle.Name = "Muzzle"
+	muzzle.Position = AK47Model.MUZZLE_POINT - AK47Model.GRIP_POINT
+	muzzle.Parent = handle
+
+	model.PrimaryPart = handle
+	return model
+end
+
+return AK47Model

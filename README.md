@@ -1,95 +1,103 @@
-# 1v1 Shooter (Roblox)
+# FPS-Prototyp (Roblox) – Bewegung & Schießen
 
-Ein kompaktes 1v1-Arena-Shooter-Grundgerüst für Roblox, geschrieben in Luau.
+Ein Taktik-Shooter-Prototyp in Luau mit realistischer Bewegung, Spraymustern und einer AK-47.
+Aktuell ist es ein **Übungsmodus**: Du spawnst mit einer AK in der Arena und kannst auf
+Übungspuppen (und andere Spieler) schießen.
 
-## Features
+## Steuerung
 
-- **Warteschlange**: Die ersten zwei Spieler kämpfen, alle anderen schauen aus der Lobby zu.
-  Der Gewinner bleibt drin, der Verlierer stellt sich hinten an (`WinnerStays`).
-- **Runden-System**: Intro → Countdown (eingefroren) → Kampf → Rundenende.
-  Wer zuerst 5 Runden gewinnt, gewinnt das Match. Läuft die Zeit ab, gewinnt, wer mehr Leben hat.
-- **Hitscan-Waffe** mit Dauerfeuer, Magazin, Nachladen (Taste **R**), Streuung, Rückstoß und
-  doppeltem Schaden bei Kopftreffern.
-- **Server-autoritativ**: Der Server prüft Feuerrate, Munition und Schussursprung und berechnet
-  Treffer selbst – der Client kann sich keinen Schaden "ausdenken".
-- **HUD**: Namen, Punktestand, Runde, Timer, Ansagen, Fadenkreuz, Hitmarker, Munitionsanzeige.
-- **Ego-Perspektive** für die Kämpfer, Zuschauer bleiben in der dritten Person.
-- **Leaderboard** mit `Siege` und `Kills`.
-- **Automatisch generierte Map**: Lobby + symmetrische Arena mit Deckung.
-- Keine Lebensregeneration (für faire Duelle).
+| Taste | Aktion |
+|---|---|
+| W A S D | Laufen |
+| Maus | Umsehen (immer First Person) |
+| Linksklick (halten) | Schießen (Dauerfeuer) |
+| R | Nachladen |
+| Leertaste | Springen |
+| Shift (halten) | Langsam gehen (genauer) |
+| Strg / C (halten) | Ducken (am genauesten) |
+
+## Was drin ist
+
+**Bewegung**
+- Eigene Physik mit Beschleunigung und Reibung statt Robloxs sofortiger Höchstgeschwindigkeit
+- **Counter-Strafing**: Wer kurz die Gegenrichtung drückt, steht schneller still und schießt genauer
+- In der Luft kaum Lenkung, der Schwung bleibt erhalten
+- Gehen (Shift) und Ducken (Strg/C) verlangsamen dich, Ducken senkt die Kamera
+- Wer getroffen wird, wird kurz abgebremst ("Tagging")
+
+**Schießen**
+- **Bewegungs-Ungenauigkeit**: Im Stehen trifft die AK genau, beim Laufen streuen die Kugeln
+  stark, im Sprung noch stärker. Erst unter ca. 34 % des Höchsttempos gilt man als "stehend".
+- **Spraymuster**: Bei Dauerfeuer steigen die Kugeln erst nach oben, dann ziehen sie nach links,
+  dann nach rechts. Gegensteuern mit der Maus (nach unten ziehen) kann man lernen.
+- Die Kamera zeigt nur die Hälfte des Rückstoßes, die Kugeln gehen weiter hoch
+- Das **dynamische Fadenkreuz** zeigt die echte aktuelle Streuung
+- **Trefferzonen**: Kopf x4 (144 = One-Tap), Bauch x1,25, Brust/Arme x1, Beine x0,75
+- Leichter Schadensabfall über die Distanz
+- 30 Schuss + 90 Reserve, 600 Schuss/Minute, 2,45 s Nachladen
+- Der Server prüft jeden Schuss (Feuerrate, Munition, Ursprung) und berechnet den Schaden selbst
+
+**Optik**
+- AK-47 aus Parts: Holzschaft, Stahlgehäuse, gebogenes Magazin, Kimme & Korn, Mündungsbremse
+- First-Person-Viewmodel mit Händen: Ziehen, Wackeln beim Laufen, Nachziehen bei Mausbewegung,
+  Rückstoß-Ruck, Mündungsfeuer mit Licht, Nachlade-Animation (Magazin raus/rein)
+- Leuchtspuren, Einschusslöcher, Funken, Hitmarker, Treffer-Liste ("-144 Kopf")
+- Andere Spieler sehen die AK in deiner Hand, deine Leuchtspuren und dein Mündungsfeuer
 
 ## Projektstruktur
 
 ```
 src/
-├── shared/                    -> ReplicatedStorage.Shared
-│   ├── Config.luau            Alle Einstellungen (Schaden, Runden, Zeiten, ...)
-│   └── Remotes.luau           RemoteEvents
-├── server/                    -> ServerScriptService.Server
-│   ├── Main.server.luau       Startpunkt
-│   ├── ArenaBuilder.luau      Baut Lobby + Arena
-│   ├── MatchService.luau      Warteschlange, Runden, Punkte
-│   └── WeaponService.luau     Schüsse prüfen, Schaden, Nachladen
-├── client/                    -> StarterPlayer.StarterPlayerScripts
-│   ├── WeaponClient.client.luau  Eingabe, Fadenkreuz, Tracer, Munition
-│   └── HUD.client.luau           Punktestand, Timer, Kamera
-└── character/                 -> StarterPlayer.StarterCharacterScripts
-    └── Health.server.luau     Deaktiviert Lebensregeneration
+├── shared/                         -> ReplicatedStorage.Shared
+│   ├── Config.luau                 ALLE Werte (Tempo, Schaden, Streuung, Spraymuster, Sounds)
+│   ├── AK47Model.luau              Baut die AK-47 aus Parts
+│   └── Remotes.luau                RemoteEvents
+├── server/                         -> ServerScriptService.Server
+│   ├── Main.server.luau            Startpunkt, Spawnen, Waffe geben
+│   ├── WeaponService.luau          Schüsse prüfen, Trefferzonen, Schaden, Nachladen
+│   ├── TrainingDummies.luau        Übungspuppen (3 stehend, 1 laufend)
+│   └── ArenaBuilder.luau           Baut Lobby + Arena
+├── client/                         -> StarterPlayer.StarterPlayerScripts
+│   ├── Main.client.luau            Verbindet alles, läuft jeden Frame
+│   ├── CameraController.luau       Eigene First-Person-Kamera
+│   ├── MovementController.luau     Bewegungsphysik
+│   ├── WeaponController.luau       Feuern, Streuung, Rückstoß, Nachladen
+│   ├── Viewmodel.luau              Waffe + Hände vor der Kamera, Animationen
+│   ├── Effects.luau                Leuchtspur, Einschusslöcher, Sounds
+│   └── HUD.luau                    Fadenkreuz, Munition, Leben, Hitmarker
+└── character/                      -> StarterPlayer.StarterCharacterScripts
+    └── Health.server.luau          Schaltet Lebensregeneration ab
 ```
 
 ## In Roblox Studio laden
 
-### Variante A: Mit Rojo (empfohlen)
-
 1. Rojo installieren, z. B. über [Rokit](https://github.com/rojo-rbx/rokit): `rokit install`
-2. Das **Rojo-Plugin** in Roblox Studio installieren (Plugin-Marktplatz → "Rojo").
-3. Im Projektordner ausführen: `rojo serve`
-4. In Studio eine neue **Baseplate** öffnen → Rojo-Plugin → **Connect**.
-5. Auf **Play** drücken. Zum Testen mit 2 Spielern: Reiter **Test** → **Clients and Servers**
-   → 2 Spieler → **Start**.
+2. Das **Rojo-Plugin** in Roblox Studio installieren.
+3. Im Projektordner `rojo serve` ausführen.
+4. In Studio eine neue **Baseplate** öffnen, dann Rojo-Plugin → **Connect**.
+5. **Play** drücken. Für zwei Spieler: Reiter **Test** → **Clients and Servers** → 2 Spieler → **Start**.
 
-Alternativ als Datei bauen: `rojo build -o 1v1-Shooter.rbxlx` und die Datei in Studio öffnen.
+Ohne Rojo: Jede Datei als Script, LocalScript oder ModuleScript an den oben angegebenen Ort
+kopieren. `.server.luau` wird ein Script, `.client.luau` ein LocalScript, alles andere ein
+ModuleScript. Der Name ist der Dateiname ohne Endung.
 
-### Variante B: Von Hand kopieren
+## Sounds hinzufügen
 
-Lege in Studio folgende Objekte an und kopiere jeweils den Inhalt der Datei hinein:
+Aus Lizenzgründen sind keine Sounds dabei. Such dir im **Creator Store** (Toolbox → Audio)
+passende Sounds und trag die IDs in `Config.luau` unter `Sounds` ein, z. B.
+`Fire = "rbxassetid://123456789"`.
 
-| Datei | Objekt-Typ | Ort in Studio |
-|---|---|---|
-| `shared/Config.luau` | ModuleScript `Config` | ReplicatedStorage → Ordner `Shared` |
-| `shared/Remotes.luau` | ModuleScript `Remotes` | ReplicatedStorage → Ordner `Shared` |
-| `server/Main.server.luau` | Script `Main` | ServerScriptService → Ordner `Server` |
-| `server/ArenaBuilder.luau` | ModuleScript `ArenaBuilder` | ServerScriptService → Ordner `Server` |
-| `server/MatchService.luau` | ModuleScript `MatchService` | ServerScriptService → Ordner `Server` |
-| `server/WeaponService.luau` | ModuleScript `WeaponService` | ServerScriptService → Ordner `Server` |
-| `client/WeaponClient.client.luau` | LocalScript `WeaponClient` | StarterPlayer → StarterPlayerScripts |
-| `client/HUD.client.luau` | LocalScript `HUD` | StarterPlayer → StarterPlayerScripts |
-| `character/Health.server.luau` | Script `Health` | StarterPlayer → StarterCharacterScripts |
+## Bekannte Einschränkungen
 
-## Eigene Map bauen
+- Nur Maus & Tastatur (keine Handy- oder Controller-Steuerung)
+- Ducken senkt nur die Kamera. Für andere Spieler sieht man es noch nicht, und die Hitbox
+  bleibt gleich hoch (dafür braucht es eine Ducken-Animation).
+- Das Spraymuster ist ein eigenes Muster, kein 1:1-Nachbau aus einem anderen Spiel.
 
-Die Arena wird nur generiert, wenn es keine gibt. Für eine eigene Map:
+## Nächste Schritte (Ideen)
 
-1. In `Workspace` ein Model namens **`Arena`** anlegen.
-2. Darin zwei Parts **`SpawnA`** und **`SpawnB`** platzieren (Vorderseite = Blickrichtung beim Spawn).
-   Am besten `Transparency = 1`, `CanCollide = false`.
-3. Für die Lobby irgendwo eine `SpawnLocation` hinsetzen (am besten mit `Duration = 0`).
-
-## Anpassen
-
-Fast alles steht in `src/shared/Config.luau`, z. B.:
-
-- `RoundsToWin`, `RoundTime` – Match-Länge
-- `Weapon.Damage`, `Weapon.FireInterval`, `Weapon.MagazineSize`, `Weapon.Spread` – Waffen-Balancing
-- `Weapon.Automatic = false` – macht aus dem Blaster eine Pistole (ein Schuss pro Klick)
-- `FirstPerson = false` – Kampf in der dritten Person
-
-## Ideen für die nächsten Schritte
-
-- Sounds (Schuss, Treffer, Nachladen) und ein Mündungsfeuer
-- Ein Viewmodel (sichtbare Waffe in der Ego-Perspektive)
-- Mehrere Waffen / Waffenauswahl vor der Runde
-- Zielen über Kimme (rechte Maustaste, FOV-Zoom)
-- Mehrere Arenen, die zufällig gewählt werden
-- Gespeicherte Statistiken mit `DataStoreService` und ein Ranglisten-/ELO-System
-- Mobile-Steuerung (Feuer-Button)
+- Sounds & Schritte (Laufen laut, Gehen/Ducken leise)
+- Ducken-Animation + niedrigere Hitbox
+- Weitere Waffen (Pistole, Sniper mit Zielfernrohr)
+- 1v1-Match-System wieder einbauen (liegt im Git-Verlauf)
+- Einstellungsmenü (Sensitivität, Fadenkreuzfarbe)

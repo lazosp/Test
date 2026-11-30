@@ -1,14 +1,15 @@
 -- Erstellt (Server) bzw. findet (Client) alle RemoteEvents an einem Ort.
 --   Fire        Client -> Server   (origin: Vector3, direction: Vector3)
 --   Reload      Client -> Server
---   Ammo        Server -> Client   (ammo: number, reloading: boolean)
---   HitConfirm  Server -> Client   (headshot: boolean, killed: boolean)
---   Tracer      Server -> Clients  (from: Vector3, to: Vector3)
+--   Ammo        Server -> Client   (ammo: number, reserve: number, reloading: boolean)
+--   HitConfirm  Server -> Client   (damage: number, hitGroup: string, killed: boolean, targetName: string)
+--   Tracer      Server -> Clients  (shooter: Player, from: Vector3, to: Vector3, normal: Vector3?, hitCharacter: boolean)
+--   Tagged      Server -> Client   (du wurdest getroffen -> kurz verlangsamt)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local NAMES = { "Fire", "Reload", "Ammo", "HitConfirm", "Tracer" }
+local NAMES = { "Fire", "Reload", "Ammo", "HitConfirm", "Tracer", "Tagged" }
 
 local folder: Instance
 if RunService:IsServer() then

@@ -129,13 +129,14 @@ local function buildArena(name: string): Model
 	return arena
 end
 
-export type ArenaRefs = { SpawnA: BasePart, SpawnB: BasePart }
+export type ArenaRefs = { SpawnA: BasePart, SpawnB: BasePart, Center: Vector3? }
 
 function ArenaBuilder.build(): ArenaRefs
 	if not hasSpawnLocation() then
 		buildLobby()
 	end
 
+	local generated = false
 	local arena = workspace:FindFirstChild("Arena")
 	if not (arena and arena:FindFirstChild("SpawnA") and arena:FindFirstChild("SpawnB")) then
 		if arena then
@@ -144,11 +145,13 @@ function ArenaBuilder.build(): ArenaRefs
 		else
 			arena = buildArena("Arena")
 		end
+		generated = true
 	end
 
 	return {
 		SpawnA = (arena :: Instance):FindFirstChild("SpawnA") :: BasePart,
 		SpawnB = (arena :: Instance):FindFirstChild("SpawnB") :: BasePart,
+		Center = if generated then ARENA_CENTER else nil, -- nur bei generierter Arena (für Übungspuppen)
 	}
 end
 

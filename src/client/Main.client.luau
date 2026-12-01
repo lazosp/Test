@@ -32,6 +32,14 @@ PlayerModule:GetControls():Disable()
 
 HUD.create(player:WaitForChild("PlayerGui"))
 
+-- Kurz auf die Blender-Modelle warten (ReplicatedStorage.Assets), damit das Viewmodel
+-- nicht aus Versehen mit der Part-AK gebaut wird, bevor sie beim Client angekommen sind.
+local assets = ReplicatedStorage:WaitForChild("Assets", 5)
+if assets then
+	assets:WaitForChild("AK47", 5)
+	assets:WaitForChild("Arms", 5)
+end
+
 local character: Model? = nil
 local humanoid: Humanoid? = nil
 local rootPart: BasePart? = nil

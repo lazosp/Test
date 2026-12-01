@@ -1,0 +1,2762 @@
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
+<Item class="ReplicatedStorage" referent="RBX00000006">
+  <Properties>
+    <string name="Name">ReplicatedStorage</string>
+  </Properties>
+  <Item class="Folder" referent="RBX00000005">
+    <Properties>
+      <string name="Name">Shared</string>
+    </Properties>
+    <Item class="ModuleScript" referent="RBX00000001">
+      <Properties>
+        <string name="Name">AK47MeshData</string>
+        <ProtectedString name="Source"><![CDATA[-- AUTOMATISCH ERZEUGT von tools/blender/build_ak47.py – nicht von Hand ändern.
+-- Maße des Blender-Modells in Studs (Roblox-Achsen), relativ zur Mitte des "Receiver"-Meshes.
+
+return {
+	ReceiverSize = Vector3.new(0.1211, 0.2914, 1.3679),
+	GripOffset = Vector3.new(0.0023, -0.2360, 0.2378),
+	MuzzleOffset = Vector3.new(0.0023, 0.0043, -2.3161),
+	EjectOffset = Vector3.new(0.0881, 0.0543, -0.2661),
+	ArmsRefSize = Vector3.new(0.0357, 0.0357, 0.0357),
+	-- Viewmodel: Griff relativ zur Kamera (Studs) und Drehung (Grad)
+	ViewmodelOffset = Vector3.new(0.4200, -0.4600, -0.5500),
+	ViewmodelYaw = 4.0,
+	ViewmodelRoll = -3.0,
+}
+]]></ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBX00000002">
+      <Properties>
+        <string name="Name">AK47Model</string>
+        <ProtectedString name="Source"><![CDATA[-- Baut eine AK-47 aus einfachen Parts (Holzschaft, Stahlgehäuse, gebogenes Magazin).
+-- Wird für die Waffe in der Hand (Tool, für andere Spieler sichtbar)
+-- und für das First-Person-Viewmodel benutzt.
+--
+-- Koordinaten: Lauf zeigt nach -Z, oben ist +Y. Ursprung = Gehäuse.
+-- Gesamtlänge ≈ 4 Studs (≈ 0,9 m wie das Original mit Holzschaft).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local MeshData = require(script.Parent:WaitForChild("AK47MeshData"))
+
+local AK47Model = {}
+
+local WOOD = Color3.fromRGB(122, 64, 32)
+local WOOD_DARK = Color3.fromRGB(92, 48, 24)
+local STEEL = Color3.fromRGB(38, 38, 42)
+local STEEL_LIGHT = Color3.fromRGB(62, 62, 68)
+
+local METAL = Enum.Material.Metal
+local WOODMAT = Enum.Material.Wood
+local CYL = Enum.PartType.Cylinder
+
+AK47Model.GRIP_POINT = Vector3.new(0, -0.25, 0.08) -- hier hält die rechte Hand
+AK47Model.HANDGUARD_POINT = Vector3.new(0, -0.05, -1.2) -- hier hält die linke Hand
+AK47Model.MUZZLE_POINT = Vector3.new(0, 0.1, -2.62)
+AK47Model.EJECT_POINT = Vector3.new(0.13, 0.16, -0.45) -- Auswurföffnung (rechts)
+
+-- { Name, Größe, Position, Rotation in Grad (X,Y,Z) oder nil, Farbe, Material, Form }
+-- Zylinder liegen in Roblox entlang der X-Achse, daher Rotation (0, 90, 0) für Läufe.
+local SPECS = {
+	-- Gehäuse
+	{ "Receiver", Vector3.new(0.22, 0.26, 1.15), Vector3.new(0, 0.05, -0.25), nil, STEEL, METAL },
+	{ "DustCover", Vector3.new(0.2, 0.1, 1.0), Vector3.new(0, 0.22, -0.2), nil, STEEL_LIGHT, METAL },
+	{ "RearSight", Vector3.new(0.12, 0.08, 0.16), Vector3.new(0, 0.26, -0.86), nil, STEEL, METAL },
+	{ "FrontTrunnion", Vector3.new(0.2, 0.22, 0.12), Vector3.new(0, 0.1, -0.86), nil, STEEL, METAL },
+	{ "RearTrunnion", Vector3.new(0.18, 0.22, 0.1), Vector3.new(0, 0.05, 0.34), nil, STEEL, METAL },
+	{ "ChargingHandle", Vector3.new(0.14, 0.05, 0.06), Vector3.new(0.15, 0.14, -0.62), nil, STEEL_LIGHT, METAL },
+	{ "Selector", Vector3.new(0.02, 0.07, 0.42), Vector3.new(0.12, 0.1, -0.12), nil, STEEL_LIGHT, METAL },
+
+	-- Lauf & Gasrohr
+	{ "Barrel", Vector3.new(1.55, 0.09, 0.09), Vector3.new(0, 0.1, -1.6), Vector3.new(0, 90, 0), STEEL, METAL, CYL },
+	{ "GasTube", Vector3.new(0.9, 0.1, 0.1), Vector3.new(0, 0.24, -1.3), Vector3.new(0, 90, 0), STEEL, METAL, CYL },
+	{ "GasBlock", Vector3.new(0.13, 0.22, 0.12), Vector3.new(0, 0.17, -1.68), nil, STEEL, METAL },
+	{ "FrontSightBase", Vector3.new(0.12, 0.14, 0.14), Vector3.new(0, 0.16, -2.1), nil, STEEL, METAL },
+	{ "FrontSightPost", Vector3.new(0.03, 0.14, 0.03), Vector3.new(0, 0.29, -2.1), nil, STEEL, METAL },
+	{ "FrontSightEarL", Vector3.new(0.02, 0.12, 0.05), Vector3.new(-0.05, 0.28, -2.1), nil, STEEL, METAL },
+	{ "FrontSightEarR", Vector3.new(0.02, 0.12, 0.05), Vector3.new(0.05, 0.28, -2.1), nil, STEEL, METAL },
+	{ "MuzzleBrake", Vector3.new(0.24, 0.13, 0.13), Vector3.new(0, 0.1, -2.48), Vector3.new(0, 90, 0), STEEL, METAL, CYL },
+
+	-- Handschutz (Holz)
+	{ "LowerHandguard", Vector3.new(0.21, 0.2, 0.6), Vector3.new(0, 0.03, -1.2), nil, WOOD, WOODMAT },
+	{ "UpperHandguard", Vector3.new(0.17, 0.11, 0.48), Vector3.new(0, 0.25, -1.12), nil, WOOD, WOODMAT },
+
+	-- Griff & Abzug
+	{ "PistolGrip", Vector3.new(0.17, 0.48, 0.22), Vector3.new(0, -0.27, 0.08), Vector3.new(-15, 0, 0), WOOD_DARK, WOODMAT },
+	{ "TriggerGuard", Vector3.new(0.05, 0.04, 0.34), Vector3.new(0, -0.17, -0.17), nil, STEEL, METAL },
+	{ "TriggerGuardFront", Vector3.new(0.05, 0.1, 0.04), Vector3.new(0, -0.12, -0.33), nil, STEEL, METAL },
+	{ "Trigger", Vector3.new(0.03, 0.1, 0.03), Vector3.new(0, -0.1, -0.1), Vector3.new(10, 0, 0), STEEL, METAL },
+
+	-- Gebogenes Magazin (vier Segmente)
+	{ "Mag", Vector3.new(0.15, 0.3, 0.27), Vector3.new(0, -0.22, -0.5), Vector3.new(10, 0, 0), STEEL_LIGHT, METAL },
+	{ "Mag", Vector3.new(0.15, 0.3, 0.26), Vector3.new(0, -0.5, -0.58), Vector3.new(22, 0, 0), STEEL_LIGHT, METAL },
+	{ "Mag", Vector3.new(0.15, 0.3, 0.25), Vector3.new(0, -0.76, -0.71), Vector3.new(34, 0, 0), STEEL_LIGHT, METAL },
+	{ "Mag", Vector3.new(0.17, 0.05, 0.27), Vector3.new(0, -0.89, -0.8), Vector3.new(34, 0, 0), STEEL, METAL },
+
+	-- Schaft (Holz)
+	{ "StockFront", Vector3.new(0.15, 0.22, 0.55), Vector3.new(0, 0, 0.58), Vector3.new(8, 0, 0), WOOD, WOODMAT },
+	{ "StockRear", Vector3.new(0.16, 0.42, 0.6), Vector3.new(0, -0.12, 1.1), Vector3.new(8, 0, 0), WOOD, WOODMAT },
+	{ "ButtPlate", Vector3.new(0.17, 0.44, 0.06), Vector3.new(0, -0.16, 1.42), Vector3.new(8, 0, 0), STEEL, METAL },
+}
+
+local function setupPart(part: BasePart, anchored: boolean)
+	part.Anchored = anchored
+	part.CanCollide = false
+	part.CanQuery = false -- Kugeln sollen durch Waffen hindurchgehen
+	part.CanTouch = false
+	part.Massless = true
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+end
+
+-- Eigenes, realistisches Modell (MeshParts mit Texturen) verwenden, falls vorhanden:
+--   ReplicatedStorage > Assets > AK47 (Model)
+-- Variante 1: das Blender-Modell aus assets/ak47/AK47.fbx (MeshParts "Receiver", "Barrel",
+--   "Wood", "Mag"). Griff, Mündung und Größe kommen dann automatisch aus AK47MeshData.
+-- Variante 2: ein beliebiges anderes Modell mit
+--     Handle      Part/MeshPart (direktes Kind!), sitzt am Pistolengriff, Lauf zeigt nach -Z
+--     Muzzle      Attachment an der Laufmündung (irgendwo im Modell)
+--     LeftHand    Attachment am Handschutz (optional, Position der linken Hand)
+--     Mag         alle Magazin-Teile so benennen (optional, für die Nachlade-Animation)
+local function getAsset(name: string): Model?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local asset = assets and assets:FindFirstChild(name)
+	return if asset and asset:IsA("Model") then asset else nil
+end
+
+local function getCustomModel(): Model?
+	local custom = getAsset("AK47")
+	if custom then
+		local handle = custom:FindFirstChild("Handle")
+		local receiver = custom:FindFirstChild("Receiver", true)
+		if (handle and handle:IsA("BasePart")) or (receiver and receiver:IsA("BasePart")) then
+			return custom
+		end
+		warn("[AK47] Assets.AK47 braucht ein Teil 'Handle' oder 'Receiver' – nutze Part-Modell.")
+	end
+	return nil
+end
+
+-- true, wenn das Blender-Modell (mit "Receiver") benutzt wird
+function AK47Model.usesMeshModel(): boolean
+	local custom = getCustomModel()
+	return custom ~= nil and custom:FindFirstChild("Handle") == nil
+end
+
+local function buildFromCustom(custom: Model, anchored: boolean): Model
+	local model = custom:Clone()
+	model.Name = "AK47"
+	for _, inst in model:GetDescendants() do
+		if inst:IsA("Script") or inst:IsA("LocalScript") then
+			inst:Destroy() -- keine fremden Skripte aus importierten Modellen ausführen
+		end
+	end
+
+	local handle = model:FindFirstChild("Handle") :: BasePart?
+	if not handle then
+		-- Blender-Modell: Handle & Mündung aus den exportierten Maßen erzeugen
+		local receiver = model:FindFirstChild("Receiver", true) :: BasePart
+		local ratio = receiver.Size.Magnitude / MeshData.ReceiverSize.Magnitude
+		if math.abs(ratio - 1) > 0.03 then
+			model:ScaleTo(model:GetScale() / ratio) -- falls der Import eine andere Einheit benutzt hat
+		end
+		local newHandle = Instance.new("Part")
+		newHandle.Name = "Handle"
+		newHandle.Size = Vector3.new(0.2, 0.2, 0.2)
+		newHandle.Transparency = 1
+		newHandle.CFrame = receiver.CFrame * CFrame.new(MeshData.GripOffset)
+		newHandle.Parent = model
+		if not model:FindFirstChild("Muzzle", true) then
+			local muzzle = Instance.new("Attachment")
+			muzzle.Name = "Muzzle"
+			muzzle.Position = MeshData.MuzzleOffset - MeshData.GripOffset
+			muzzle.Parent = newHandle
+		end
+		if MeshData.EjectOffset and not model:FindFirstChild("Eject", true) then
+			local eject = Instance.new("Attachment")
+			eject.Name = "Eject"
+			eject.Position = MeshData.EjectOffset - MeshData.GripOffset
+			eject.Parent = newHandle
+		end
+		handle = newHandle
+	end
+	assert(handle)
+
+	model.PrimaryPart = handle
+	-- Griff an dieselbe Stelle wie beim Part-Modell setzen, damit Hände & Viewmodel passen
+	model:PivotTo(CFrame.new(AK47Model.GRIP_POINT))
+
+	for _, inst in model:GetDescendants() do
+		if inst:IsA("BasePart") then
+			setupPart(inst, anchored)
+			if not anchored and inst ~= handle then
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0 = handle
+				weld.Part1 = inst
+				weld.Parent = inst
+			end
+		end
+	end
+
+	if not model:FindFirstChild("Muzzle", true) then
+		local muzzle = Instance.new("Attachment")
+		muzzle.Name = "Muzzle"
+		muzzle.Position = AK47Model.MUZZLE_POINT - AK47Model.GRIP_POINT
+		muzzle.Parent = handle
+	end
+	return model
+end
+
+-- Hände/Ärmel aus Blender (assets/arms/Arms.fbx) passend an die Waffe setzen.
+-- Gibt nil zurück, wenn kein Arms-Modell vorhanden ist (dann nutzt das Viewmodel Block-Hände).
+function AK47Model.buildArms(gun: Model): Model?
+	local asset = getAsset("Arms")
+	local receiver = gun:FindFirstChild("Receiver", true)
+	if not asset or not (receiver and receiver:IsA("BasePart")) then
+		return nil
+	end
+	local arms = asset:Clone()
+	local ref = arms:FindFirstChild("ArmsRef", true)
+	if not (ref and ref:IsA("BasePart")) then
+		warn("[AK47] Assets.Arms braucht das Teil 'ArmsRef'.")
+		return nil
+	end
+	local ratio = ref.Size.Magnitude / MeshData.ArmsRefSize.Magnitude
+	if math.abs(ratio - 1) > 0.03 then
+		arms:ScaleTo(arms:GetScale() / ratio)
+	end
+	-- ArmsRef sitzt im Blender-Modell genau in der Mitte des Receivers
+	arms:PivotTo(receiver.CFrame * ref.CFrame:ToObjectSpace(arms:GetPivot()))
+	for _, inst in arms:GetDescendants() do
+		if inst:IsA("BasePart") then
+			setupPart(inst, true)
+			inst.CastShadow = false
+		elseif inst:IsA("Script") or inst:IsA("LocalScript") then
+			inst:Destroy()
+		end
+	end
+	ref.Transparency = 1
+	return arms
+end
+
+-- Auswurföffnung für Patronenhülsen
+function AK47Model.getEject(container: Instance): Attachment?
+	local eject = container:FindFirstChild("Eject", true)
+	return if eject and eject:IsA("Attachment") then eject else nil
+end
+
+-- Bewegliches Verschluss-Teil (Blender: "Bolt", Part-Modell: "ChargingHandle")
+function AK47Model.getBolt(container: Instance): BasePart?
+	local bolt = container:FindFirstChild("Bolt", true) or container:FindFirstChild("ChargingHandle", true)
+	return if bolt and bolt:IsA("BasePart") then bolt else nil
+end
+
+-- Findet das Mündungs-Attachment (egal wo im Modell / Tool)
+function AK47Model.getMuzzle(container: Instance): Attachment?
+	local muzzle = container:FindFirstChild("Muzzle", true)
+	return if muzzle and muzzle:IsA("Attachment") then muzzle else nil
+end
+
+-- Position der linken Hand im Waffen-Koordinatensystem
+function AK47Model.getLeftHandPoint(model: Model): Vector3
+	local attachment = model:FindFirstChild("LeftHand", true)
+	if attachment and attachment:IsA("Attachment") then
+		return attachment.WorldPosition
+	end
+	return AK47Model.HANDGUARD_POINT
+end
+
+-- anchored = true  -> für das Viewmodel (wird jeden Frame bewegt)
+-- anchored = false -> für das Tool (alle Teile sind an "Handle" geschweißt)
+-- Nutzt automatisch ein eigenes Modell aus ReplicatedStorage.Assets.AK47, falls vorhanden.
+function AK47Model.build(anchored: boolean): Model
+	local custom = getCustomModel()
+	if custom then
+		return buildFromCustom(custom, anchored)
+	end
+
+	local model = Instance.new("Model")
+	model.Name = "AK47"
+
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Size = Vector3.new(0.2, 0.2, 0.2)
+	handle.CFrame = CFrame.new(AK47Model.GRIP_POINT)
+	handle.Transparency = 1
+	setupPart(handle, anchored)
+	handle.Parent = model
+
+	for _, spec in SPECS do
+		local part = Instance.new("Part")
+		part.Name = spec[1]
+		if spec[7] then
+			part.Shape = spec[7]
+		end
+		part.Size = spec[2]
+		local rot: Vector3 = spec[4] or Vector3.zero
+		part.CFrame = CFrame.new(spec[3]) * CFrame.Angles(math.rad(rot.X), math.rad(rot.Y), math.rad(rot.Z))
+		part.Color = spec[5]
+		part.Material = spec[6]
+		setupPart(part, anchored)
+		part.Parent = model
+
+		if not anchored then
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = handle
+			weld.Part1 = part
+			weld.Parent = part
+		end
+	end
+
+	local muzzle = Instance.new("Attachment")
+	muzzle.Name = "Muzzle"
+	muzzle.Position = AK47Model.MUZZLE_POINT - AK47Model.GRIP_POINT
+	muzzle.Parent = handle
+
+	local eject = Instance.new("Attachment")
+	eject.Name = "Eject"
+	eject.Position = AK47Model.EJECT_POINT - AK47Model.GRIP_POINT
+	eject.Parent = handle
+
+	model.PrimaryPart = handle
+	return model
+end
+
+return AK47Model
+]]></ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBX00000003">
+      <Properties>
+        <string name="Name">Config</string>
+        <ProtectedString name="Source"><![CDATA[-- Zentrale Einstellungen. Alle Werte in Studs, Sekunden und Grad.
+-- (Faustregel: 1 Stud ≈ 0,28 m)
+
+local Config = {
+	MaxHealth = 100,
+	RespawnTime = 3,
+
+	Camera = {
+		FieldOfView = 75, -- vertikales Sichtfeld
+		Sensitivity = 0.16, -- Grad pro Pixel Mausbewegung
+		EyeHeight = 1.5, -- Augenhöhe über dem HumanoidRootPart
+		CrouchEyeDrop = 1.3, -- so weit geht die Kamera beim Ducken runter
+	},
+
+	Movement = {
+		RunSpeed = 19, -- Höchstgeschwindigkeit mit der AK (~5,3 m/s)
+		WalkSpeedMultiplier = 0.52, -- Shift: leise & langsamer
+		CrouchSpeedMultiplier = 0.34, -- Strg / C: ducken
+		Acceleration = 5.5, -- wie schnell man auf Tempo kommt
+		Friction = 5.2, -- wie schnell man abbremst (Counter-Strafing!)
+		StopSpeed = 9, -- unter diesem Tempo bremst Reibung besonders stark
+		AirAcceleration = 12, -- Luftkontrolle
+		AirMaxWishSpeed = 2.7, -- begrenzt, wie stark man in der Luft lenken kann
+		JumpHeight = 4,
+		CrouchTime = 0.15, -- Sekunden bis man ganz geduckt ist
+		TagSlowdown = 0.45, -- getroffen werden bremst auf 45 % ab ...
+		TagRecovery = 4, -- ... und erholt sich mit dieser Rate
+	},
+
+	Weapon = {
+		Name = "AK-47",
+		Damage = 36,
+		-- Trefferzonen-Multiplikatoren
+		HitGroups = {
+			Head = 4, -- 144 Schaden = One-Tap-Kopfschuss
+			Chest = 1,
+			Stomach = 1.25,
+			Arm = 1,
+			Leg = 0.75,
+		},
+		HeadshotKills = true, -- Kopftreffer tötet immer sofort
+		RangeModifier = 0.98, -- Schaden x 0.98 ...
+		RangeUnit = 45, -- ... pro 45 Studs Distanz
+		Range = 800,
+
+		FireInterval = 0.1, -- 600 Schuss/Minute
+		MagazineSize = 30,
+		ReserveAmmo = 90,
+		ReloadTime = 2.45,
+		EquipTime = 0.6,
+
+		-- Ungenauigkeit (Radius des Streukegels in Grad)
+		Inaccuracy = {
+			Stand = 0.12,
+			Crouch = 0.08,
+			Move = 6.5, -- zusätzlich bei voller Laufgeschwindigkeit
+			AccurateSpeedFraction = 0.34, -- unter 34 % des Maximaltempos gilt man als "stehend"
+			Air = 12, -- zusätzlich in der Luft
+			PerShot = 0.35, -- jeder Schuss macht die nächsten ungenauer ...
+			FireMax = 3, -- ... bis maximal so viel
+			RecoveryTime = 0.3, -- Erholungszeit
+		},
+
+		-- Rückstoß: Spraymuster (Grad nach oben, Grad nach rechts) NACH jedem Schuss.
+		-- Die ersten Kugeln steigen, danach zieht die Waffe links, dann rechts.
+		SprayPattern = {
+			{ 0.35, 0.02 }, { 0.55, 0.05 }, { 0.75, 0.0 }, { 0.85, -0.08 }, { 0.9, 0.1 },
+			{ 0.85, 0.15 }, { 0.75, 0.1 }, { 0.6, 0.05 }, { 0.35, -0.45 }, { 0.25, -0.55 },
+			{ 0.15, -0.6 }, { 0.1, -0.5 }, { 0.05, -0.35 }, { 0.05, -0.2 }, { 0.05, 0.55 },
+			{ 0.0, 0.65 }, { 0.05, 0.6 }, { 0.0, 0.55 }, { 0.05, 0.4 }, { 0.05, 0.2 },
+			{ 0.0, -0.35 }, { 0.05, -0.45 }, { 0.0, -0.4 }, { 0.05, -0.3 }, { 0.0, 0.25 },
+			{ 0.05, 0.35 }, { 0.0, 0.3 }, { 0.0, 0.2 }, { 0.0, 0.0 }, { 0.0, 0.0 },
+		},
+		RecoilScale = 1,
+		ViewPunchScale = 0.5, -- Kamera zeigt nur die Hälfte des Rückstoßes (Kugeln gehen weiter hoch)
+		RecoilRecovery = 5, -- wie schnell sich der Rückstoß nach dem Loslassen erholt
+		SprayResetRate = 12, -- "Schüsse pro Sekunde", um die das Spraymuster zurückgesetzt wird
+	},
+
+	-- Blut bei Treffern (Spritzer + Flecken an Wand/Boden)
+	Blood = {
+		Enabled = true,
+		Droplets = 10, -- Tropfen pro Treffer
+		SplatLifetime = 12, -- Sekunden, bis Flecken verschwinden
+		MaxSplats = 60,
+	},
+
+	-- Sound-IDs aus dem Creator Store eintragen, z. B. "rbxassetid://123456".
+	-- Leere Strings = kein Sound.
+	Sounds = {
+		Fire = "",
+		Reload = "",
+		Hit = "",
+		Headshot = "",
+	},
+}
+
+return Config
+]]></ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBX00000004">
+      <Properties>
+        <string name="Name">Remotes</string>
+        <ProtectedString name="Source"><![CDATA[-- Erstellt (Server) bzw. findet (Client) alle RemoteEvents an einem Ort.
+--   Fire        Client -> Server   (origin: Vector3, direction: Vector3)
+--   Reload      Client -> Server
+--   Ammo        Server -> Client   (ammo: number, reserve: number, reloading: boolean)
+--   HitConfirm  Server -> Client   (damage: number, hitGroup: string, killed: boolean, targetName: string)
+--   Tracer      Server -> Clients  (shooter: Player, from: Vector3, to: Vector3, normal: Vector3?, hitCharacter: boolean)
+--   Tagged      Server -> Client   (du wurdest getroffen -> kurz verlangsamt)
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local NAMES = { "Fire", "Reload", "Ammo", "HitConfirm", "Tracer", "Tagged" }
+
+local folder: Instance
+if RunService:IsServer() then
+	folder = ReplicatedStorage:FindFirstChild("Remotes") or Instance.new("Folder")
+	folder.Name = "Remotes"
+	for _, name in NAMES do
+		if not folder:FindFirstChild(name) then
+			local remote = Instance.new("RemoteEvent")
+			remote.Name = name
+			remote.Parent = folder
+		end
+	end
+	folder.Parent = ReplicatedStorage
+else
+	folder = ReplicatedStorage:WaitForChild("Remotes")
+end
+
+local Remotes = {}
+for _, name in NAMES do
+	Remotes[name] = folder:WaitForChild(name) :: RemoteEvent
+end
+
+return Remotes
+]]></ProtectedString>
+      </Properties>
+    </Item>
+  </Item>
+</Item>
+<Item class="ServerScriptService" referent="RBX0000000C">
+  <Properties>
+    <string name="Name">ServerScriptService</string>
+  </Properties>
+  <Item class="Folder" referent="RBX0000000B">
+    <Properties>
+      <string name="Name">Server</string>
+    </Properties>
+    <Item class="ModuleScript" referent="RBX00000007">
+      <Properties>
+        <string name="Name">ArenaBuilder</string>
+        <ProtectedString name="Source"><![CDATA[-- Baut automatisch eine Lobby und eine symmetrische 1v1-Arena.
+-- Willst du deine eigene Map bauen: Erstelle in Workspace ein Model "Arena"
+-- mit zwei Parts "SpawnA" und "SpawnB". Dann wird nichts generiert.
+
+local ArenaBuilder = {}
+
+local ARENA_CENTER = Vector3.new(0, 150, 600) -- weit weg von der Lobby, damit Zuschauer nicht hineinlaufen
+local ARENA_X = 140
+local ARENA_Z = 100
+local WALL_HEIGHT = 24
+
+local RED = Color3.fromRGB(230, 70, 70)
+local BLUE = Color3.fromRGB(70, 130, 240)
+
+local function makePart(parent: Instance, name: string, size: Vector3, cframe: CFrame, color: Color3, material: Enum.Material?): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.Size = size
+	part.CFrame = cframe
+	part.Color = color
+	part.Material = material or Enum.Material.SmoothPlastic
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Parent = parent
+	return part
+end
+
+local function hasSpawnLocation(): boolean
+	for _, inst in workspace:GetDescendants() do
+		if inst:IsA("SpawnLocation") then
+			return true
+		end
+	end
+	return false
+end
+
+local function buildLobby()
+	local lobby = Instance.new("Model")
+	lobby.Name = "Lobby"
+
+	makePart(lobby, "Floor", Vector3.new(80, 1, 80), CFrame.new(0, 0.5, 0), Color3.fromRGB(60, 63, 70), Enum.Material.Concrete)
+
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "LobbySpawn"
+	spawn.Anchored = true
+	spawn.Size = Vector3.new(10, 1, 10)
+	spawn.CFrame = CFrame.new(0, 1.5, 0)
+	spawn.Duration = 0 -- kein ForceField
+	spawn.Neutral = true
+	spawn.Color = Color3.fromRGB(90, 200, 120)
+	spawn.Material = Enum.Material.Neon
+	spawn.Parent = lobby
+
+	local sign = makePart(lobby, "Sign", Vector3.new(30, 10, 1), CFrame.new(0, 6, -30), Color3.fromRGB(25, 25, 30))
+	local surface = Instance.new("SurfaceGui")
+	surface.Face = Enum.NormalId.Back
+	surface.PixelsPerStud = 40
+	surface.Parent = sign
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBlack
+	label.TextScaled = true
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.Text = "1v1 ARENA\nWarte hier, bis du dran bist!"
+	label.Parent = surface
+
+	lobby.Parent = workspace
+end
+
+local function buildArena(name: string): Model
+	local arena = Instance.new("Model")
+	arena.Name = name
+	local c = ARENA_CENTER
+
+	local floorColor = Color3.fromRGB(70, 72, 80)
+	local wallColor = Color3.fromRGB(40, 42, 50)
+	local coverColor = Color3.fromRGB(150, 150, 160)
+
+	-- Boden
+	makePart(arena, "Floor", Vector3.new(ARENA_X, 2, ARENA_Z), CFrame.new(c - Vector3.new(0, 1, 0)), floorColor, Enum.Material.Concrete)
+
+	-- Wände
+	local h = WALL_HEIGHT
+	makePart(arena, "Wall", Vector3.new(ARENA_X + 4, h, 2), CFrame.new(c + Vector3.new(0, h / 2, ARENA_Z / 2 + 1)), wallColor)
+	makePart(arena, "Wall", Vector3.new(ARENA_X + 4, h, 2), CFrame.new(c + Vector3.new(0, h / 2, -ARENA_Z / 2 - 1)), wallColor)
+	makePart(arena, "Wall", Vector3.new(2, h, ARENA_Z), CFrame.new(c + Vector3.new(ARENA_X / 2 + 1, h / 2, 0)), wallColor)
+	makePart(arena, "Wall", Vector3.new(2, h, ARENA_Z), CFrame.new(c + Vector3.new(-ARENA_X / 2 - 1, h / 2, 0)), wallColor)
+
+	-- Farbige Leuchtstreifen pro Seite
+	for _, side in { -1, 1 } do
+		local color = side < 0 and RED or BLUE
+		for _, z in { ARENA_Z / 2 - 0.05, -ARENA_Z / 2 + 0.05 } do
+			makePart(arena, "Stripe", Vector3.new(ARENA_X / 2, 0.6, 0.1), CFrame.new(c + Vector3.new(side * ARENA_X / 4, 3, z)), color, Enum.Material.Neon)
+		end
+	end
+	makePart(arena, "CenterLine", Vector3.new(0.4, 0.05, ARENA_Z), CFrame.new(c + Vector3.new(0, 0.03, 0)), Color3.new(1, 1, 1), Enum.Material.Neon)
+
+	-- Deckung (spiegelsymmetrisch, damit beide Seiten fair sind)
+	local function cover(size: Vector3, x: number, z: number)
+		makePart(arena, "Cover", size, CFrame.new(c + Vector3.new(x, size.Y / 2, z)), coverColor)
+	end
+	cover(Vector3.new(4, 8, 18), 0, 0) -- Mittelwand
+	for _, s in { -1, 1 } do
+		cover(Vector3.new(8, 6, 8), 25 * s, 22)
+		cover(Vector3.new(8, 6, 8), 25 * s, -22)
+		cover(Vector3.new(2, 4, 20), 42 * s, 0) -- halbhohe Mauer vor dem Spawn
+		cover(Vector3.new(6, 14, 6), 12 * s, 36) -- Säulen
+		cover(Vector3.new(6, 14, 6), 12 * s, -36)
+		cover(Vector3.new(6, 5, 6), 52 * s, 32) -- Kisten
+		cover(Vector3.new(6, 5, 6), 52 * s, -32)
+	end
+
+	-- Spawns
+	local function spawnPad(spawnName: string, x: number, color: Color3)
+		local pos = c + Vector3.new(x, 0, 0)
+		makePart(arena, spawnName .. "Pad", Vector3.new(8, 0.2, 8), CFrame.new(pos + Vector3.new(0, 0.1, 0)), color, Enum.Material.Neon)
+		local marker = makePart(arena, spawnName, Vector3.new(1, 1, 1), CFrame.lookAt(pos, pos + Vector3.new(-x, 0, 0)), color)
+		marker.Transparency = 1
+		marker.CanCollide = false
+		marker.CanQuery = false
+		marker.CanTouch = false
+	end
+	spawnPad("SpawnA", -62, RED)
+	spawnPad("SpawnB", 62, BLUE)
+
+	arena.Parent = workspace
+	return arena
+end
+
+export type ArenaRefs = { SpawnA: BasePart, SpawnB: BasePart, Center: Vector3? }
+
+function ArenaBuilder.build(): ArenaRefs
+	if not hasSpawnLocation() then
+		buildLobby()
+	end
+
+	local generated = false
+	local arena = workspace:FindFirstChild("Arena")
+	if not (arena and arena:FindFirstChild("SpawnA") and arena:FindFirstChild("SpawnB")) then
+		if arena then
+			warn("[1v1] Workspace.Arena hat kein SpawnA/SpawnB – erstelle 'GeneratedArena'.")
+			arena = buildArena("GeneratedArena")
+		else
+			arena = buildArena("Arena")
+		end
+		generated = true
+	end
+
+	return {
+		SpawnA = (arena :: Instance):FindFirstChild("SpawnA") :: BasePart,
+		SpawnB = (arena :: Instance):FindFirstChild("SpawnB") :: BasePart,
+		Center = if generated then ARENA_CENTER else nil, -- nur bei generierter Arena (für Übungspuppen)
+	}
+end
+
+return ArenaBuilder
+]]></ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="Script" referent="RBX00000008">
+      <Properties>
+        <string name="Name">Main</string>
+        <ProtectedString name="Source"><![CDATA[-- Einstiegspunkt des Servers (Übungsmodus):
+-- Arena bauen, jeden Spieler mit einer AK in der Arena spawnen, Übungspuppen aufstellen.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterPlayer = game:GetService("StarterPlayer")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local ArenaBuilder = require(script.Parent:WaitForChild("ArenaBuilder"))
+local WeaponService = require(script.Parent:WaitForChild("WeaponService"))
+local TrainingDummies = require(script.Parent:WaitForChild("TrainingDummies"))
+
+-- Immer First Person, kein Shift-Lock (Shift ist bei uns "langsam gehen")
+StarterPlayer.CameraMode = Enum.CameraMode.LockFirstPerson
+StarterPlayer.EnableMouseLockOption = false
+Players.RespawnTime = Config.RespawnTime
+
+local arena = ArenaBuilder.build()
+WeaponService.init()
+if arena.Center then
+	TrainingDummies.spawn(arena.Center, arena.SpawnA.Position)
+end
+
+local useSpawnA = false
+
+local function onCharacterAdded(player: Player, char: Model)
+	local hum = char:WaitForChild("Humanoid") :: Humanoid
+	char:WaitForChild("HumanoidRootPart")
+	hum.MaxHealth = Config.MaxHealth
+	hum.Health = Config.MaxHealth
+	hum.UseJumpPower = false
+	hum.JumpHeight = Config.Movement.JumpHeight
+
+	task.wait() -- Roblox positioniert den Charakter erst, dann setzen wir ihn um
+	for _, child in char:GetChildren() do
+		if child:IsA("ForceField") then
+			child:Destroy()
+		end
+	end
+	useSpawnA = not useSpawnA
+	local spawnPart = if useSpawnA then arena.SpawnA else arena.SpawnB
+	char:PivotTo(spawnPart.CFrame + Vector3.new(0, 3, 0))
+
+	WeaponService.give(player)
+end
+
+local function onPlayerAdded(player: Player)
+	player.DevEnableMouseLock = false
+	player.CameraMode = Enum.CameraMode.LockFirstPerson
+	player.CharacterAdded:Connect(function(char)
+		onCharacterAdded(player, char)
+	end)
+	if player.Character then
+		task.spawn(onCharacterAdded, player, player.Character)
+	end
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, player in Players:GetPlayers() do
+	task.spawn(onPlayerAdded, player)
+end
+
+print("[FPS] Server gestartet (Übungsmodus)")
+]]></ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBX00000009">
+      <Properties>
+        <string name="Name">TrainingDummies</string>
+        <ProtectedString name="Source"><![CDATA[-- Gegner zum Testen: klassische Roblox-Block-Avatare (R6) mit AK-47 im Anschlag.
+-- Drei stehen still, einer läuft hin und her und bleibt ab und zu stehen
+-- (wie ein Spieler beim Strafen). Trefferzonen: Kopf, Brust, Arme, Beine.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local AK47Model = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("AK47Model"))
+
+local TrainingDummies = {}
+
+local RESPAWN_DELAY = 3
+
+local SKIN = Color3.fromRGB(234, 184, 146)
+local SHIRT = Color3.fromRGB(52, 64, 92)
+local PANTS = Color3.fromRGB(45, 45, 50)
+local GLOVE = Color3.fromRGB(70, 70, 75)
+local VEST = Color3.fromRGB(78, 88, 62)
+
+local function block(rig: Model, name: string, size: Vector3, color: Color3, cf: CFrame): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.Color = color
+	p.Material = Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.CFrame = cf
+	p.Parent = rig
+	return p
+end
+
+local function motor(name: string, part0: BasePart, part1: BasePart, c0: CFrame, c1: CFrame)
+	local m = Instance.new("Motor6D")
+	m.Name = name
+	m.Part0 = part0
+	m.Part1 = part1
+	m.C0 = c0
+	m.C1 = c1
+	m.Parent = part0
+end
+
+local function weldTo(base: BasePart, part: BasePart)
+	local w = Instance.new("WeldConstraint")
+	w.Part0 = base
+	w.Part1 = part
+	w.Parent = part
+end
+
+-- Baut einen R6-Block-Avatar, der die AK im Anschlag hält
+local function buildAvatar(cframe: CFrame): Model
+	local rig = Instance.new("Model")
+	rig.Name = "Gegner"
+
+	local root = block(rig, "HumanoidRootPart", Vector3.new(2, 2, 1), SHIRT, cframe)
+	root.Transparency = 1
+	local torso = block(rig, "Torso", Vector3.new(2, 2, 1), SHIRT, cframe)
+	local head = block(rig, "Head", Vector3.new(1.2, 1.2, 1.2), SKIN, cframe * CFrame.new(0, 1.6, 0))
+	local rightArm = block(rig, "Right Arm", Vector3.new(1, 2, 1), SHIRT, cframe)
+	local leftArm = block(rig, "Left Arm", Vector3.new(1, 2, 1), SHIRT, cframe)
+	local rightLeg = block(rig, "Right Leg", Vector3.new(1, 2, 1), PANTS, cframe * CFrame.new(0.5, -2, 0))
+	local leftLeg = block(rig, "Left Leg", Vector3.new(1, 2, 1), PANTS, cframe * CFrame.new(-0.5, -2, 0))
+
+	local face = Instance.new("Decal")
+	face.Name = "face"
+	face.Texture = "rbxasset://textures/face.png"
+	face.Face = Enum.NormalId.Front
+	face.Parent = head
+
+	-- Gelenke (Arme nach vorne gestreckt, wie beim Zielen)
+	motor("RootJoint", root, torso, CFrame.identity, CFrame.identity)
+	motor("Neck", torso, head, CFrame.new(0, 1, 0), CFrame.new(0, -0.6, 0))
+	motor("Right Shoulder", torso, rightArm, CFrame.new(1.5, 0.5, 0) * CFrame.Angles(math.rad(90), 0, 0), CFrame.new(0, 0.5, 0))
+	motor(
+		"Left Shoulder",
+		torso,
+		leftArm,
+		CFrame.new(-1.5, 0.5, 0) * CFrame.Angles(0, math.rad(-35), 0) * CFrame.Angles(math.rad(90), 0, 0),
+		CFrame.new(0, 0.5, 0)
+	)
+	motor("Right Hip", torso, rightLeg, CFrame.new(0.5, -1, 0), CFrame.new(0, 1, 0))
+	motor("Left Hip", torso, leftLeg, CFrame.new(-0.5, -1, 0), CFrame.new(0, 1, 0))
+
+	local humanoid = Instance.new("Humanoid")
+	humanoid.RigType = Enum.HumanoidRigType.R6
+	humanoid.MaxHealth = 100
+	humanoid.Health = 100
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
+	humanoid.Parent = rig
+	rig.PrimaryPart = root
+
+	-- Gelenke einmal anwenden, damit Arme & Kopf richtig stehen, bevor wir anschweißen
+	rig:PivotTo(cframe)
+	for _, m in rig:GetDescendants() do
+		if m:IsA("Motor6D") and m.Part0 and m.Part1 then
+			(m.Part1 :: BasePart).CFrame = (m.Part0 :: BasePart).CFrame * m.C0 * m.C1:Inverse()
+		end
+	end
+
+	-- Handschuhe & Schutzweste (zählen als Arm bzw. Brust)
+	for _, arm in { rightArm, leftArm } do
+		local glove = block(rig, arm.Name .. " Glove", Vector3.new(1.06, 0.55, 1.06), GLOVE, arm.CFrame * CFrame.new(0, -0.75, 0))
+		glove:SetAttribute("HitGroup", "Arm")
+		glove.CanCollide = false
+		glove.Massless = true
+		weldTo(arm, glove)
+	end
+	local vest = block(rig, "Vest", Vector3.new(2.1, 1.4, 1.12), VEST, torso.CFrame * CFrame.new(0, 0.15, 0))
+	vest:SetAttribute("HitGroup", "Chest")
+	vest.CanCollide = false
+	vest.Massless = true
+	weldTo(torso, vest)
+
+	-- AK-47 im Anschlag (rechte Hand am Griff)
+	local gun = AK47Model.build(false)
+	gun.Name = "Waffe"
+	gun:PivotTo(torso.CFrame * CFrame.new(0.75, 0.45, -1.75))
+	gun.Parent = rig
+	if gun.PrimaryPart then
+		weldTo(torso, gun.PrimaryPart)
+	end
+
+	return rig
+end
+
+local function nearestPlayerPosition(from: Vector3): Vector3?
+	local best, bestDist = nil, math.huge
+	for _, player in Players:GetPlayers() do
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			local d = (root.Position - from).Magnitude
+			if d < bestDist then
+				best, bestDist = root.Position, d
+			end
+		end
+	end
+	return best
+end
+
+local function spawnDummy(parent: Instance, cframe: CFrame, strafe: boolean)
+	local rig = buildAvatar(cframe)
+	local hum = rig:FindFirstChildOfClass("Humanoid") :: Humanoid
+	local root = rig.PrimaryPart :: BasePart
+	rig.Parent = parent
+
+	if strafe then
+		-- Läuft seitlich hin und her, bleibt manchmal kurz stehen, schaut immer zum Spieler
+		hum.WalkSpeed = 14
+		hum.AutoRotate = false
+		root:SetNetworkOwner(nil)
+		local anchor = cframe.Position
+		local side = cframe.RightVector
+		task.spawn(function()
+			local rng = Random.new()
+			while hum.Health > 0 and rig.Parent do
+				local target = anchor + side * rng:NextNumber(-14, 14)
+				hum:MoveTo(target)
+				local t0 = os.clock()
+				while hum.Health > 0 and rig.Parent and os.clock() - t0 < 2.5 do
+					if (Vector3.new(root.Position.X, 0, root.Position.Z) - Vector3.new(target.X, 0, target.Z)).Magnitude < 1 then
+						break
+					end
+					local look = nearestPlayerPosition(root.Position)
+					if look then
+						root.CFrame = CFrame.lookAt(root.Position, Vector3.new(look.X, root.Position.Y, look.Z))
+					end
+					task.wait(0.05)
+				end
+				hum:Move(Vector3.zero)
+				task.wait(rng:NextNumber(0.1, 0.8)) -- kurz stehen bleiben (genau zielen!)
+			end
+		end)
+	else
+		root.Anchored = true
+	end
+
+	hum.Died:Connect(function()
+		root.Anchored = false
+		task.wait(RESPAWN_DELAY)
+		rig:Destroy()
+		spawnDummy(parent, cframe, strafe)
+	end)
+end
+
+-- center = Mitte der generierten Arena, lookAt = wohin die Gegner schauen
+function TrainingDummies.spawn(center: Vector3, lookAt: Vector3)
+	local folder = Instance.new("Folder")
+	folder.Name = "TrainingDummies"
+	folder.Parent = workspace
+
+	local function at(x: number, z: number): CFrame
+		local pos = center + Vector3.new(x, 3, z)
+		return CFrame.lookAt(pos, Vector3.new(lookAt.X, pos.Y, lookAt.Z))
+	end
+
+	spawnDummy(folder, at(8, -15), false)
+	spawnDummy(folder, at(35, 14), false)
+	spawnDummy(folder, at(60, -12), false)
+	spawnDummy(folder, at(-20, 0), true) -- läuft quer zur Schussrichtung
+end
+
+return TrainingDummies
+]]></ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBX0000000A">
+      <Properties>
+        <string name="Name">WeaponService</string>
+        <ProtectedString name="Source"><![CDATA[-- Server-seitige Waffenlogik. Der Server ist die Autorität:
+-- Er prüft Feuerrate, Munition und Schussursprung und berechnet Treffer & Schaden.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+local AK47Model = require(Shared:WaitForChild("AK47Model"))
+
+local W = Config.Weapon
+local MAX_ORIGIN_OFFSET = 8 -- erlaubter Abstand Schussursprung <-> Kopf (Lag-Toleranz)
+
+local WeaponService = {}
+
+type WeaponData = { ammo: number, reserve: number, reloading: boolean, lastShot: number }
+local data: { [Player]: WeaponData } = {}
+local template: Tool
+
+-- Zuordnung Körperteil -> Trefferzone (R15 und R6)
+local HIT_GROUPS: { [string]: string } = {
+	Head = "Head",
+	UpperTorso = "Chest",
+	Torso = "Chest",
+	HumanoidRootPart = "Chest",
+	LowerTorso = "Stomach",
+	LeftUpperArm = "Arm", LeftLowerArm = "Arm", LeftHand = "Arm",
+	RightUpperArm = "Arm", RightLowerArm = "Arm", RightHand = "Arm",
+	["Left Arm"] = "Arm", ["Right Arm"] = "Arm",
+	LeftUpperLeg = "Leg", LeftLowerLeg = "Leg", LeftFoot = "Leg",
+	RightUpperLeg = "Leg", RightLowerLeg = "Leg", RightFoot = "Leg",
+	["Left Leg"] = "Leg", ["Right Leg"] = "Leg",
+}
+
+local GROUP_NAMES_DE = { Head = "Kopf", Chest = "Brust", Stomach = "Bauch", Arm = "Arm", Leg = "Bein" }
+
+local function getHitGroup(part: BasePart): string
+	-- Eigene Teile (z. B. Handschuhe am Block-Avatar) können ihre Zone per Attribut angeben
+	local override = part:GetAttribute("HitGroup")
+	if type(override) == "string" and W.HitGroups[override] then
+		return override
+	end
+	local accessory = part.Parent
+	if accessory and accessory:IsA("Accessory") then
+		local t = accessory.AccessoryType
+		if t == Enum.AccessoryType.Hat or t == Enum.AccessoryType.Hair or t == Enum.AccessoryType.Face then
+			return "Head"
+		end
+		return "Chest"
+	end
+	return HIT_GROUPS[part.Name] or "Chest"
+end
+
+local function createTemplate(): Tool
+	local tool = Instance.new("Tool")
+	tool.Name = W.Name
+	tool.CanBeDropped = false
+	tool.RequiresHandle = true
+	local model = AK47Model.build(false)
+	for _, child in model:GetChildren() do
+		child.Parent = tool
+	end
+	model:Destroy()
+	return tool
+end
+
+local function sendAmmo(player: Player, d: WeaponData)
+	Remotes.Ammo:FireClient(player, d.ammo, d.reserve, d.reloading)
+end
+
+local function startReload(player: Player)
+	local d = data[player]
+	if not d then
+		return
+	end
+	if d.reloading or d.ammo >= W.MagazineSize or d.reserve <= 0 then
+		sendAmmo(player, d) -- Client neu synchronisieren
+		return
+	end
+	d.reloading = true
+	sendAmmo(player, d)
+	task.delay(W.ReloadTime, function()
+		if data[player] ~= d then
+			return -- inzwischen gestorben / neue Waffe
+		end
+		local take = math.min(W.MagazineSize - d.ammo, d.reserve)
+		d.ammo += take
+		d.reserve -= take
+		d.reloading = false
+		sendAmmo(player, d)
+	end)
+end
+
+local function onFire(player: Player, origin: any, direction: any)
+	-- Eingaben vom Client niemals vertrauen
+	if typeof(origin) ~= "Vector3" or typeof(direction) ~= "Vector3" then
+		return
+	end
+	local mag = direction.Magnitude
+	if mag ~= mag or mag < 0.5 or mag > 1e4 then
+		return
+	end
+
+	local d = data[player]
+	local char = player.Character
+	local tool = char and char:FindFirstChild(W.Name)
+	local head = char and char:FindFirstChild("Head") :: BasePart?
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not (d and char and tool and head and hum) or hum.Health <= 0 then
+		return
+	end
+
+	local now = os.clock()
+	if d.reloading or d.ammo <= 0 or now - d.lastShot < W.FireInterval * 0.7 then
+		sendAmmo(player, d)
+		return
+	end
+	if (origin - head.Position).Magnitude > MAX_ORIGIN_OFFSET then
+		origin = head.Position
+	end
+
+	d.lastShot = now
+	d.ammo -= 1
+
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { char }
+	local ray = direction.Unit * W.Range
+	local result = workspace:Raycast(origin, ray, params)
+	local hitPos = if result then result.Position else origin + ray
+	local hitCharacter = false
+
+	if result then
+		local model = result.Instance:FindFirstAncestorOfClass("Model")
+		local targetHum = model and model:FindFirstChildOfClass("Humanoid")
+		if model and targetHum and targetHum.Health > 0 then
+			hitCharacter = true
+			local group = getHitGroup(result.Instance)
+			local distance = (hitPos - origin).Magnitude
+			local falloff = W.RangeModifier ^ (distance / W.RangeUnit)
+			local damage = math.floor(W.Damage * W.HitGroups[group] * falloff)
+			if group == "Head" and W.HeadshotKills then
+				damage = math.max(damage, math.ceil(targetHum.Health)) -- Kopfschuss = sofort tot
+			end
+
+			-- direkt setzen statt TakeDamage, damit Spawn-ForceFields nicht blocken
+			targetHum.Health = math.max(0, targetHum.Health - damage)
+			local killed = targetHum.Health <= 0
+
+			local targetPlayer = Players:GetPlayerFromCharacter(model)
+			local targetName = if targetPlayer then targetPlayer.DisplayName else model.Name
+			Remotes.HitConfirm:FireClient(player, damage, GROUP_NAMES_DE[group], killed, targetName)
+			if targetPlayer and not killed then
+				Remotes.Tagged:FireClient(targetPlayer)
+			end
+		end
+	end
+
+	-- Effekte für alle anderen Spieler (der Schütze zeichnet seine sofort lokal)
+	local muzzle = AK47Model.getMuzzle(tool)
+	local from = if muzzle then muzzle.WorldPosition else origin
+	local normal = if result then result.Normal else nil
+	for _, other in Players:GetPlayers() do
+		if other ~= player then
+			Remotes.Tracer:FireClient(other, player, from, hitPos, normal, hitCharacter)
+		end
+	end
+
+	if d.ammo <= 0 then
+		startReload(player) -- automatisch nachladen, wenn leer
+	end
+end
+
+-- Gibt dem Spieler eine frische AK (volles Magazin) und rüstet sie aus.
+function WeaponService.give(player: Player)
+	local char = player.Character
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if not char or not backpack then
+		return
+	end
+	for _, container in { char, backpack } do
+		local old = container:FindFirstChild(W.Name)
+		if old then
+			old:Destroy()
+		end
+	end
+
+	local d = { ammo = W.MagazineSize, reserve = W.ReserveAmmo, reloading = false, lastShot = 0 }
+	data[player] = d
+	local tool = template:Clone()
+	tool.Parent = backpack
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum:EquipTool(tool)
+	end
+	sendAmmo(player, d)
+end
+
+function WeaponService.init()
+	template = createTemplate()
+	Remotes.Fire.OnServerEvent:Connect(onFire)
+	Remotes.Reload.OnServerEvent:Connect(startReload)
+	Players.PlayerRemoving:Connect(function(player)
+		data[player] = nil
+	end)
+end
+
+return WeaponService
+]]></ProtectedString>
+      </Properties>
+    </Item>
+  </Item>
+</Item>
+<Item class="StarterPlayer" referent="RBX00000017">
+  <Properties>
+    <string name="Name">StarterPlayer</string>
+  </Properties>
+  <Item class="StarterPlayerScripts" referent="RBX00000014">
+    <Properties>
+      <string name="Name">StarterPlayerScripts</string>
+    </Properties>
+    <Item class="ModuleScript" referent="RBX0000000D">
+      <Properties>
+        <string name="Name">CameraController</string>
+        <ProtectedString name="Source"><![CDATA[-- Eigene First-Person-Kamera (Scriptable): rohe Mausbewegung, kein Zoom,
+-- volle Kontrolle über Rückstoß ("View Punch") und Ducken.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local C = Config.Camera
+
+local MAX_PITCH = math.rad(88)
+
+local CameraController = {
+	yaw = 0, -- Radiant, links/rechts
+	pitch = 0, -- Radiant, hoch/runter
+}
+
+function CameraController.applyMouse(delta: Vector2)
+	local sens = math.rad(C.Sensitivity)
+	CameraController.yaw -= delta.X * sens
+	CameraController.pitch = math.clamp(CameraController.pitch - delta.Y * sens, -MAX_PITCH, MAX_PITCH)
+end
+
+function CameraController.setFromLookVector(look: Vector3)
+	CameraController.yaw = math.atan2(-look.X, -look.Z)
+	CameraController.pitch = 0
+end
+
+-- Blickrichtung inkl. Zusatzwinkel (in Grad: hoch, rechts)
+function CameraController.getCFrame(eye: Vector3, extraPitchDeg: number, extraYawDeg: number): CFrame
+	return CFrame.new(eye)
+		* CFrame.fromOrientation(
+			CameraController.pitch + math.rad(extraPitchDeg),
+			CameraController.yaw - math.rad(extraYawDeg),
+			0
+		)
+end
+
+function CameraController.render(eye: Vector3, punchPitchDeg: number, punchYawDeg: number): CFrame
+	local camera = workspace.CurrentCamera
+	camera.CameraType = Enum.CameraType.Scriptable
+	camera.FieldOfView = C.FieldOfView
+	local cf = CameraController.getCFrame(eye, punchPitchDeg, punchYawDeg)
+	camera.CFrame = cf
+	return cf
+end
+
+return CameraController
+]]></ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBX0000000E">
+      <Properties>
+        <string name="Name">Effects</string>
+        <ProtectedString name="Source"><![CDATA[-- Visuelle Effekte: Leuchtspur, Einschusslöcher, Funken, Treffer am Körper, Sounds.
+
+local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local B = Config.Blood
+
+local Effects = {}
+
+local folder = Instance.new("Folder")
+folder.Name = "ClientEffects"
+folder.Parent = workspace
+
+local function effectPart(): Part
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	return part
+end
+
+-- Kurze Leuchtspur. Wie bei echten Leuchtspurgeschossen nur ein Teilstück der Flugbahn.
+function Effects.tracer(from: Vector3, to: Vector3)
+	local distance = (to - from).Magnitude
+	if distance < 1 then
+		return
+	end
+	local length = math.min(distance * 0.6, 14)
+	local startOffset = math.random() * (distance - length)
+	local direction = (to - from).Unit
+	local a = from + direction * startOffset
+	local b = a + direction * length
+
+	local beam = effectPart()
+	beam.Material = Enum.Material.Neon
+	beam.Color = Color3.fromRGB(255, 215, 140)
+	beam.Transparency = 0.2
+	beam.Size = Vector3.new(0.05, 0.05, length)
+	beam.CFrame = CFrame.lookAt((a + b) / 2, b)
+	beam.Parent = folder
+	Debris:AddItem(beam, 0.035)
+end
+
+-- ── Blut ─────────────────────────────────────────────────────────────
+local rng = Random.new()
+local BLOOD = Color3.fromRGB(105, 6, 6)
+local splats: { { BasePart } } = {}
+
+-- Raycasts für Blutflecken sollen keine Charaktere treffen
+local function worldOnlyParams(): RaycastParams
+	local exclude: { Instance } = { folder, workspace.CurrentCamera }
+	for _, p in Players:GetPlayers() do
+		if p.Character then
+			table.insert(exclude, p.Character)
+		end
+	end
+	local dummies = workspace:FindFirstChild("TrainingDummies")
+	if dummies then
+		table.insert(exclude, dummies)
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = exclude
+	return params
+end
+
+-- Unregelmäßiger Blutfleck aus mehreren überlappenden Scheiben, liegt flach auf der Fläche
+local function addSplat(position: Vector3, normal: Vector3, size: number)
+	local base = CFrame.lookAt(position + normal * 0.012, position + normal * 2)
+	local parts = {}
+	for i = 1, rng:NextInteger(3, 5) do
+		local disc = effectPart()
+		disc.Shape = Enum.PartType.Cylinder
+		local r = size * rng:NextNumber(0.35, 1)
+		disc.Size = Vector3.new(0.02 + i * 0.003, r, r)
+		disc.CFrame = base
+			* CFrame.new(rng:NextNumber(-0.4, 0.4) * size, rng:NextNumber(-0.4, 0.4) * size, 0)
+			* CFrame.Angles(0, math.rad(90), 0)
+		local shade = rng:NextNumber(0.75, 1.1)
+		disc.Color = Color3.new(BLOOD.R * shade, BLOOD.G * shade, BLOOD.B * shade)
+		disc.Material = Enum.Material.SmoothPlastic
+		disc.Reflectance = 0.05
+		disc.Parent = folder
+		table.insert(parts, disc)
+	end
+	table.insert(splats, parts)
+	if #splats > B.MaxSplats then
+		for _, part in table.remove(splats, 1) :: { BasePart } do
+			part:Destroy()
+		end
+	end
+	task.delay(B.SplatLifetime, function()
+		for _, part in parts do
+			if part.Parent then
+				TweenService:Create(part, TweenInfo.new(2), { Transparency = 1 }):Play()
+				Debris:AddItem(part, 2.1)
+			end
+		end
+	end)
+end
+
+-- Treffer an einem Körper: Sprühnebel, fliegende Tropfen, Flecken an Wand & Boden
+function Effects.blood(position: Vector3, direction: Vector3?)
+	if not B.Enabled then
+		return
+	end
+	local dir = if direction and direction.Magnitude > 0 then direction.Unit else Vector3.new(0, 0, -1)
+
+	-- Sprühnebel (dehnt sich kurz aus und verblasst)
+	local mist = effectPart()
+	mist.Shape = Enum.PartType.Ball
+	mist.Material = Enum.Material.SmoothPlastic
+	mist.Color = BLOOD
+	mist.Transparency = 0.35
+	mist.Size = Vector3.new(0.3, 0.3, 0.3)
+	mist.Position = position + dir * 0.2
+	mist.Parent = folder
+	TweenService:Create(mist, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(1.3, 1.3, 1.3),
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(mist, 0.2)
+
+	-- Tropfen fliegen in Schussrichtung weiter und fallen runter
+	for _ = 1, B.Droplets do
+		local drop = Instance.new("Part")
+		local s = rng:NextNumber(0.06, 0.14)
+		drop.Size = Vector3.new(s, s, s * 1.6)
+		drop.Color = BLOOD
+		drop.Material = Enum.Material.SmoothPlastic
+		drop.CanCollide = false
+		drop.CanQuery = false
+		drop.CanTouch = false
+		drop.CastShadow = false
+		drop.Position = position
+		drop.Parent = folder
+		local spread = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(-0.5, 1), rng:NextNumber(-1, 1)) * 0.6
+		drop.AssemblyLinearVelocity = (dir + spread).Unit * rng:NextNumber(6, 16) + Vector3.new(0, 2, 0)
+		Debris:AddItem(drop, 0.9)
+	end
+
+	local params = worldOnlyParams()
+	-- Spritzer an der Wand hinter dem Gegner
+	local wall = workspace:Raycast(position + dir * 0.3, dir * 10, params)
+	if wall then
+		addSplat(wall.Position, wall.Normal, rng:NextNumber(0.7, 1.4))
+	end
+	-- Fleck am Boden unter / leicht hinter dem Treffer
+	local floorStart = position + Vector3.new(dir.X, 0, dir.Z) * rng:NextNumber(0.5, 2.5)
+	local floor = workspace:Raycast(floorStart, Vector3.new(0, -15, 0), params)
+	if floor then
+		addSplat(floor.Position, floor.Normal, rng:NextNumber(0.5, 1.1))
+	end
+end
+
+function Effects.impact(position: Vector3, normal: Vector3?, hitCharacter: boolean, direction: Vector3?)
+	if hitCharacter then
+		Effects.blood(position, direction)
+		return
+	end
+	if not normal then
+		return
+	end
+
+	-- Einschussloch (rund, liegt flach auf der Oberfläche)
+	local hole = effectPart()
+	hole.Shape = Enum.PartType.Cylinder
+	hole.Size = Vector3.new(0.02, 0.16, 0.16)
+	hole.CFrame = CFrame.lookAt(position + normal * 0.01, position + normal) * CFrame.Angles(0, math.rad(90), 0)
+	hole.Color = Color3.fromRGB(20, 20, 20)
+	hole.Material = Enum.Material.SmoothPlastic
+	hole.Parent = folder
+	Debris:AddItem(hole, 10)
+
+	-- Funken / Staub
+	for _ = 1, 3 do
+		local spark = effectPart()
+		spark.Material = Enum.Material.Neon
+		spark.Color = Color3.fromRGB(255, 200, 120)
+		spark.Size = Vector3.new(0.05, 0.05, 0.25)
+		local dir = (normal + Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5)).Unit
+		spark.CFrame = CFrame.lookAt(position + dir * 0.2, position + dir)
+		spark.Parent = folder
+		Debris:AddItem(spark, 0.05)
+	end
+end
+
+-- Leere Patronenhülse (7,62×39, Messing) fliegt aus der Auswurföffnung
+local BRASS = Color3.fromRGB(196, 150, 62)
+function Effects.shell(position: Vector3, velocity: Vector3)
+	local shell = Instance.new("Part")
+	shell.Name = "Shell"
+	shell.Shape = Enum.PartType.Cylinder
+	shell.Size = Vector3.new(0.14, 0.045, 0.045)
+	shell.CFrame = CFrame.new(position) * CFrame.Angles(0, math.random() * math.pi * 2, 0)
+	shell.Color = BRASS
+	shell.Material = Enum.Material.Metal
+	shell.Reflectance = 0.15
+	shell.CanQuery = false
+	shell.CanTouch = false
+	shell.CanCollide = false -- erst kurz später, damit sie nicht am eigenen Körper hängen bleibt
+	shell.CastShadow = false
+	shell.Massless = false
+	shell.Parent = folder
+	shell.AssemblyLinearVelocity = velocity
+	shell.AssemblyAngularVelocity = Vector3.new(math.random(-25, 25), math.random(-25, 25), math.random(-40, 40))
+	task.delay(0.15, function()
+		if shell.Parent then
+			shell.CanCollide = true
+		end
+	end)
+	Debris:AddItem(shell, 3)
+end
+
+-- Mündungsfeuer an der Waffe eines anderen Spielers
+function Effects.worldFlash(muzzle: Attachment)
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 180, 90)
+	light.Brightness = 4
+	light.Range = 10
+	light.Parent = muzzle
+	Debris:AddItem(light, 0.04)
+end
+
+function Effects.sound(soundId: string, parent: Instance, volume: number?)
+	if soundId == "" then
+		return
+	end
+	local sound = Instance.new("Sound")
+	sound.SoundId = soundId
+	sound.Volume = volume or 0.6
+	sound.Parent = parent
+	sound:Play()
+	Debris:AddItem(sound, 4)
+end
+
+-- Sound an einer Position in der Welt (für Schüsse anderer Spieler)
+function Effects.soundAt(soundId: string, position: Vector3, volume: number?)
+	if soundId == "" then
+		return
+	end
+	local anchor = effectPart()
+	anchor.Transparency = 1
+	anchor.Size = Vector3.new(0.1, 0.1, 0.1)
+	anchor.Position = position
+	anchor.Parent = folder
+	Effects.sound(soundId, anchor, volume)
+	Debris:AddItem(anchor, 4)
+end
+
+return Effects
+]]></ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBX0000000F">
+      <Properties>
+        <string name="Name">HUD</string>
+        <ProtectedString name="Source"><![CDATA[-- HUD: dynamisches Fadenkreuz (zeigt die echte Streuung), Munition, Leben,
+-- Tempo, Hitmarker, Treffer-Liste und Schadens-Flash.
+
+local Debris = game:GetService("Debris")
+
+local HUD = {}
+
+local LINE_LENGTH = 7
+local LINE_THICKNESS = 2
+
+local gui: ScreenGui
+local crossLines: { Frame } = {}
+local hitLines: { Frame } = {}
+local ammoLabel: TextLabel
+local reserveLabel: TextLabel
+local healthLabel: TextLabel
+local speedLabel: TextLabel
+local feed: Frame
+local damageFlash: Frame
+local deathLabel: TextLabel
+local hitToken = 0
+
+local function outlinedLabel(props: { [string]: any }): TextLabel
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBold
+	label.TextColor3 = Color3.new(1, 1, 1)
+	for key, value in props do
+		(label :: any)[key] = value
+	end
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 1.5
+	stroke.Transparency = 0.3
+	stroke.Parent = label
+	label.Parent = gui
+	return label
+end
+
+local function line(color: Color3): Frame
+	local f = Instance.new("Frame")
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	f.BackgroundColor3 = color
+	f.BorderSizePixel = 0
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 1
+	stroke.Transparency = 0.5
+	stroke.Parent = f
+	f.Parent = gui
+	return f
+end
+
+function HUD.create(playerGui: Instance)
+	gui = Instance.new("ScreenGui")
+	gui.Name = "FPSHud"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.Parent = playerGui
+
+	damageFlash = Instance.new("Frame")
+	damageFlash.Size = UDim2.fromScale(1, 1)
+	damageFlash.BackgroundColor3 = Color3.fromRGB(180, 0, 0)
+	damageFlash.BackgroundTransparency = 1
+	damageFlash.BorderSizePixel = 0
+	damageFlash.Parent = gui
+
+	-- Fadenkreuz: oben, unten, links, rechts
+	for i = 1, 4 do
+		local l = line(Color3.fromRGB(120, 255, 140))
+		l.Size = if i <= 2
+			then UDim2.fromOffset(LINE_THICKNESS, LINE_LENGTH)
+			else UDim2.fromOffset(LINE_LENGTH, LINE_THICKNESS)
+		crossLines[i] = l
+	end
+
+	-- Hitmarker: vier diagonale Striche
+	for i = 1, 4 do
+		local l = line(Color3.new(1, 1, 1))
+		l.Size = UDim2.fromOffset(8, 2)
+		l.Rotation = if i % 2 == 1 then 45 else -45
+		l.Visible = false
+		hitLines[i] = l
+	end
+
+	healthLabel = outlinedLabel({
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 30, 1, -24),
+		Size = UDim2.fromOffset(200, 50),
+		TextSize = 40,
+		Font = Enum.Font.GothamBlack,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	ammoLabel = outlinedLabel({
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -110, 1, -24),
+		Size = UDim2.fromOffset(120, 50),
+		TextSize = 44,
+		Font = Enum.Font.GothamBlack,
+		TextXAlignment = Enum.TextXAlignment.Right,
+	})
+	reserveLabel = outlinedLabel({
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -30, 1, -28),
+		Size = UDim2.fromOffset(75, 36),
+		TextSize = 24,
+		TextColor3 = Color3.fromRGB(200, 200, 200),
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	speedLabel = outlinedLabel({
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -16),
+		Size = UDim2.fromOffset(200, 22),
+		TextSize = 16,
+		TextColor3 = Color3.fromRGB(210, 210, 210),
+	})
+	deathLabel = outlinedLabel({
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.4),
+		Size = UDim2.fromOffset(600, 60),
+		TextSize = 40,
+		Font = Enum.Font.GothamBlack,
+		TextColor3 = Color3.fromRGB(255, 80, 80),
+		Text = "Du bist gestorben",
+		Visible = false,
+	})
+
+	feed = Instance.new("Frame")
+	feed.AnchorPoint = Vector2.new(0.5, 1)
+	feed.Position = UDim2.new(0.5, 0, 1, -50)
+	feed.Size = UDim2.fromOffset(320, 140)
+	feed.BackgroundTransparency = 1
+	feed.Parent = gui
+	local layout = Instance.new("UIListLayout")
+	layout.VerticalAlignment = Enum.VerticalAlignment.Bottom
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = feed
+end
+
+local feedOrder = 0
+function HUD.showHit(damage: number, group: string, killed: boolean, targetName: string)
+	hitToken += 1
+	local token = hitToken
+	local color = if killed then Color3.fromRGB(255, 60, 60) elseif group == "Kopf" then Color3.fromRGB(255, 210, 80) else Color3.new(1, 1, 1)
+	for _, l in hitLines do
+		l.BackgroundColor3 = color
+		l.Visible = true
+	end
+	task.delay(if killed then 0.35 else 0.12, function()
+		if hitToken == token then
+			for _, l in hitLines do
+				l.Visible = false
+			end
+		end
+	end)
+
+	feedOrder += 1
+	local entry = Instance.new("TextLabel")
+	entry.LayoutOrder = feedOrder
+	entry.BackgroundTransparency = 1
+	entry.Size = UDim2.fromOffset(320, 22)
+	entry.Font = Enum.Font.GothamBold
+	entry.TextSize = 17
+	entry.TextColor3 = color
+	entry.Text = string.format("-%d  %s  (%s)%s", damage, group, targetName, if killed then "  ✖" else "")
+	local stroke = Instance.new("UIStroke")
+	stroke.Transparency = 0.4
+	stroke.Parent = entry
+	entry.Parent = feed
+	Debris:AddItem(entry, 3)
+end
+
+function HUD.flashDamage()
+	damageFlash.BackgroundTransparency = 0.75
+end
+
+-- inaccuracyDeg: aktueller Streukegel in Grad
+function HUD.update(dt: number, inaccuracyDeg: number, weaponState, health: number, speed: number, hasWeapon: boolean)
+	local camera = workspace.CurrentCamera
+	local viewport = camera.ViewportSize
+	local center = viewport / 2
+
+	-- Lücke im Fadenkreuz = echte Streuung auf dem Bildschirm
+	local spreadPixels = math.tan(math.rad(inaccuracyDeg)) / math.tan(math.rad(camera.FieldOfView / 2)) * (viewport.Y / 2)
+	local gap = 3 + spreadPixels + LINE_LENGTH / 2
+	local offsets = { Vector2.new(0, -gap), Vector2.new(0, gap), Vector2.new(-gap, 0), Vector2.new(gap, 0) }
+	for i, l in crossLines do
+		local p = center + offsets[i]
+		l.Position = UDim2.fromOffset(p.X, p.Y)
+		l.Visible = hasWeapon and health > 0
+	end
+	local diag = { Vector2.new(-9, -9), Vector2.new(9, -9), Vector2.new(9, 9), Vector2.new(-9, 9) }
+	for i, l in hitLines do
+		local p = center + diag[i]
+		l.Position = UDim2.fromOffset(p.X, p.Y)
+	end
+
+	healthLabel.Text = "+ " .. math.max(0, math.ceil(health))
+	healthLabel.TextColor3 = if health <= 25 then Color3.fromRGB(255, 80, 80) else Color3.new(1, 1, 1)
+
+	ammoLabel.Visible = hasWeapon
+	reserveLabel.Visible = hasWeapon
+	if weaponState.reloading then
+		ammoLabel.Text = "..."
+	else
+		ammoLabel.Text = tostring(weaponState.ammo)
+	end
+	ammoLabel.TextColor3 = if weaponState.ammo <= 5 then Color3.fromRGB(255, 80, 80) else Color3.new(1, 1, 1)
+	reserveLabel.Text = "/ " .. weaponState.reserve
+
+	speedLabel.Text = string.format("Tempo %.1f", speed)
+	deathLabel.Visible = health <= 0
+
+	damageFlash.BackgroundTransparency = math.min(1, damageFlash.BackgroundTransparency + dt * 2.5)
+end
+
+return HUD
+]]></ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="LocalScript" referent="RBX00000010">
+      <Properties>
+        <string name="Name">Main</string>
+        <ProtectedString name="Source"><![CDATA[-- Client-Hauptskript: verbindet Kamera, Bewegung, Waffe, Viewmodel, Effekte und HUD
+-- und führt alles jeden Frame in der richtigen Reihenfolge aus.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
+local UserInputService = game:GetService("UserInputService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+local AK47Model = require(Shared:WaitForChild("AK47Model"))
+
+local CameraController = require(script.Parent:WaitForChild("CameraController"))
+local MovementController = require(script.Parent:WaitForChild("MovementController"))
+local WeaponController = require(script.Parent:WaitForChild("WeaponController"))
+local Viewmodel = require(script.Parent:WaitForChild("Viewmodel"))
+local Effects = require(script.Parent:WaitForChild("Effects"))
+local HUD = require(script.Parent:WaitForChild("HUD"))
+
+local player = Players.LocalPlayer
+local W = Config.Weapon
+
+-- Standard-UI & -Steuerung von Roblox abschalten (wir machen alles selbst)
+pcall(function()
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
+end)
+local PlayerModule = require(player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule"))
+PlayerModule:GetControls():Disable()
+
+HUD.create(player:WaitForChild("PlayerGui"))
+
+-- Kurz auf die Blender-Modelle warten (ReplicatedStorage.Assets), damit das Viewmodel
+-- nicht aus Versehen mit der Part-AK gebaut wird, bevor sie beim Client angekommen sind.
+local assets = ReplicatedStorage:WaitForChild("Assets", 5)
+if assets then
+	assets:WaitForChild("AK47", 5)
+	assets:WaitForChild("Arms", 5)
+end
+
+local character: Model? = nil
+local humanoid: Humanoid? = nil
+local rootPart: BasePart? = nil
+local settleUntil = 0
+local lastEye = Vector3.zero
+
+local function onCharacterAdded(char: Model)
+	local hum = char:WaitForChild("Humanoid") :: Humanoid
+	local root = char:WaitForChild("HumanoidRootPart") :: BasePart
+	character, humanoid, rootPart = char, hum, root
+	PlayerModule:GetControls():Disable() -- sicherstellen, dass es nach dem Respawn aus bleibt
+
+	hum.AutoRotate = false -- wir drehen den Charakter selbst mit der Maus
+	hum.UseJumpPower = false
+	hum.JumpHeight = Config.Movement.JumpHeight
+
+	-- kurz warten, bis der Server uns zum Spawnpunkt gesetzt hat
+	settleUntil = os.clock() + 0.5
+
+	MovementController.reset(hum, root)
+	WeaponController.reset()
+	Viewmodel.onSpawn()
+end
+
+player.CharacterAdded:Connect(onCharacterAdded)
+if player.Character then
+	task.spawn(onCharacterAdded, player.Character)
+end
+
+-- Eigener Schuss: Leuchtspur aus dem Viewmodel-Lauf + Einschlag
+local shellRandom = Random.new()
+
+-- Hülse nach rechts oben auswerfen (cf = Auswurföffnung, Waffe zeigt entlang LookVector)
+local function ejectShell(cf: CFrame, inheritVelocity: Vector3)
+	local velocity = cf.RightVector * shellRandom:NextNumber(7, 10)
+		+ cf.UpVector * shellRandom:NextNumber(3, 5)
+		- cf.LookVector * shellRandom:NextNumber(0.5, 2)
+	Effects.shell(cf.Position, velocity + inheritVelocity)
+end
+
+WeaponController.onShot = function(hitPos: Vector3, result: RaycastResult?)
+	Viewmodel.onShot()
+	local ejectCF = Viewmodel.getEjectCFrame()
+	if ejectCF then
+		ejectShell(ejectCF, if rootPart then rootPart.AssemblyLinearVelocity else Vector3.zero)
+	end
+	local from = Viewmodel.getMuzzlePosition() or workspace.CurrentCamera.CFrame.Position
+	Effects.tracer(from, hitPos)
+	if result then
+		local model = result.Instance:FindFirstAncestorOfClass("Model")
+		local isCharacter = model ~= nil and model:FindFirstChildOfClass("Humanoid") ~= nil
+		Effects.impact(hitPos, result.Normal, isCharacter, (hitPos - workspace.CurrentCamera.CFrame.Position).Unit)
+	end
+	Effects.sound(Config.Sounds.Fire, workspace.CurrentCamera, 0.5)
+end
+
+-- Schüsse anderer Spieler
+Remotes.Tracer.OnClientEvent:Connect(function(shooter: Player, from: Vector3, to: Vector3, normal: Vector3?, hitCharacter: boolean)
+	Effects.tracer(from, to)
+	Effects.impact(to, normal, hitCharacter, (to - from).Unit)
+	Effects.soundAt(Config.Sounds.Fire, from, 0.8)
+	local tool = shooter.Character and shooter.Character:FindFirstChild(W.Name)
+	local muzzle = tool and AK47Model.getMuzzle(tool)
+	if muzzle then
+		Effects.worldFlash(muzzle)
+	end
+	local eject = tool and AK47Model.getEject(tool)
+	if eject then
+		ejectShell(eject.WorldCFrame, Vector3.zero)
+	end
+end)
+
+Remotes.HitConfirm.OnClientEvent:Connect(function(damage: number, group: string, killed: boolean, targetName: string)
+	HUD.showHit(damage, group, killed, targetName)
+	Effects.sound(if group == "Kopf" then Config.Sounds.Headshot else Config.Sounds.Hit, workspace.CurrentCamera, 0.7)
+end)
+
+Remotes.Tagged.OnClientEvent:Connect(function()
+	MovementController.tag()
+	HUD.flashDamage()
+end)
+
+local function hideOwnCharacter(char: Model)
+	for _, part in char:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.LocalTransparencyModifier = 1
+		end
+	end
+end
+
+-- Läuft direkt NACH Robloxs Kamera-Update, damit unsere Kamera gewinnt
+RunService:BindToRenderStep("FPSController", Enum.RenderPriority.Camera.Value + 1, function(dt)
+	UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+	UserInputService.MouseIconEnabled = false
+	local mouseDelta = UserInputService:GetMouseDelta()
+
+	local char, hum, root = character, humanoid, rootPart
+	if not (char and hum and root and char.Parent) then
+		return
+	end
+	local alive = hum.Health > 0
+
+	-- Blickrichtung
+	if os.clock() < settleUntil then
+		CameraController.setFromLookVector(root.CFrame.LookVector)
+		mouseDelta = Vector2.zero
+	elseif alive then
+		CameraController.applyMouse(mouseDelta)
+		root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, CameraController.yaw, 0)
+	end
+
+	-- Bewegung
+	local move = MovementController.update(dt, CameraController.yaw, alive)
+
+	-- Augenposition (beim Ducken tiefer); nach dem Tod bleibt die Kamera stehen
+	local eye = root.Position
+		+ Vector3.new(0, Config.Camera.EyeHeight - Config.Camera.CrouchEyeDrop * move.crouchAlpha, 0)
+	if alive then
+		lastEye = eye
+	else
+		eye = lastEye
+	end
+
+	-- Waffe
+	local hasWeapon = char:FindFirstChild(W.Name) ~= nil
+	WeaponController.update(dt, move, eye, CameraController, char, alive and hasWeapon)
+	local weaponState = WeaponController.getState()
+
+	-- Kamera inkl. sichtbarem Rückstoß
+	local punch = WeaponController.getViewPunch()
+	local cameraCFrame = CameraController.render(eye, punch.X, punch.Y)
+
+	Viewmodel.update(dt, cameraCFrame, move, mouseDelta, weaponState, alive and hasWeapon)
+	HUD.update(dt, weaponState.inaccuracy, weaponState, hum.Health, move.speed, hasWeapon)
+	hideOwnCharacter(char)
+end)
+]]></ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBX00000011">
+      <Properties>
+        <string name="Name">MovementController</string>
+        <ProtectedString name="Source"><![CDATA[-- Bewegungsphysik im Stil klassischer Taktik-Shooter:
+--  * Beschleunigung statt sofortiger Höchstgeschwindigkeit
+--  * Reibung beim Loslassen -> "Counter-Strafing" (Gegenrichtung drücken) stoppt schneller
+--  * kaum Lenkung in der Luft, Schwung bleibt erhalten
+--  * Shift = langsam gehen, Strg/C = ducken
+--
+-- Wir berechnen die Geschwindigkeit selbst und geben sie dem Humanoid
+-- über WalkSpeed + Move() vor (Robloxs Standardsteuerung ist deaktiviert).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local M = Config.Movement
+
+export type MoveInfo = {
+	speed: number, -- tatsächliche horizontale Geschwindigkeit
+	grounded: boolean,
+	crouching: boolean,
+	walking: boolean,
+	crouchAlpha: number, -- 0 = stehend, 1 = ganz geduckt
+}
+
+local MovementController = {}
+
+local humanoid: Humanoid? = nil
+local rootPart: BasePart? = nil
+local velocity = Vector3.zero
+local crouchAlpha = 0
+local tagFactor = 1
+local jumpPressedAt = -1
+
+local function flat(v: Vector3): Vector3
+	return Vector3.new(v.X, 0, v.Z)
+end
+
+local function isDown(key: Enum.KeyCode): boolean
+	return UserInputService:IsKeyDown(key)
+end
+
+-- Quake/Source-artige Beschleunigung
+local function accelerate(vel: Vector3, wishDir: Vector3, wishSpeed: number, accel: number, dt: number, accelBase: number): Vector3
+	if wishDir.Magnitude == 0 then
+		return vel
+	end
+	local current = vel:Dot(wishDir)
+	local add = wishSpeed - current
+	if add <= 0 then
+		return vel
+	end
+	local amount = math.min(accel * accelBase * dt, add)
+	return vel + wishDir * amount
+end
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if not gameProcessed and input.KeyCode == Enum.KeyCode.Space then
+		jumpPressedAt = os.clock()
+	end
+end)
+
+function MovementController.reset(hum: Humanoid, root: BasePart)
+	humanoid = hum
+	rootPart = root
+	velocity = Vector3.zero
+	crouchAlpha = 0
+	tagFactor = 1
+end
+
+-- Getroffen werden verlangsamt kurz ("Tagging")
+function MovementController.tag()
+	tagFactor = M.TagSlowdown
+end
+
+function MovementController.update(dt: number, yaw: number, alive: boolean): MoveInfo
+	local info: MoveInfo = { speed = 0, grounded = true, crouching = false, walking = false, crouchAlpha = crouchAlpha }
+	local hum, root = humanoid, rootPart
+	if not hum or not root then
+		return info
+	end
+
+	local grounded = hum.FloorMaterial ~= Enum.Material.Air
+	local actual = flat(root.AssemblyLinearVelocity)
+	info.speed = actual.Magnitude
+	info.grounded = grounded
+
+	if not alive then
+		hum:Move(Vector3.zero)
+		return info
+	end
+
+	-- Eingabe (nicht während man in ein Textfeld tippt)
+	local typing = UserInputService:GetFocusedTextBox() ~= nil
+	local forwardInput, sideInput = 0, 0
+	local crouching, walking = false, false
+	if not typing then
+		forwardInput = (if isDown(Enum.KeyCode.W) then 1 else 0) - (if isDown(Enum.KeyCode.S) then 1 else 0)
+		sideInput = (if isDown(Enum.KeyCode.D) then 1 else 0) - (if isDown(Enum.KeyCode.A) then 1 else 0)
+		crouching = isDown(Enum.KeyCode.LeftControl) or isDown(Enum.KeyCode.C)
+		walking = isDown(Enum.KeyCode.LeftShift)
+	end
+
+	-- Ducken weich ein-/ausblenden
+	local crouchTarget = if crouching then 1 else 0
+	local step = dt / M.CrouchTime
+	crouchAlpha = if crouchAlpha < crouchTarget
+		then math.min(crouchTarget, crouchAlpha + step)
+		else math.max(crouchTarget, crouchAlpha - step)
+
+	tagFactor += (1 - tagFactor) * math.min(1, dt * M.TagRecovery)
+
+	local maxSpeed = M.RunSpeed * tagFactor
+	if crouching then
+		maxSpeed *= M.CrouchSpeedMultiplier
+	elseif walking then
+		maxSpeed *= M.WalkSpeedMultiplier
+	end
+
+	local forward = Vector3.new(-math.sin(yaw), 0, -math.cos(yaw))
+	local right = Vector3.new(math.cos(yaw), 0, -math.sin(yaw))
+	local wishDir = forward * forwardInput + right * sideInput
+	if wishDir.Magnitude > 0 then
+		wishDir = wishDir.Unit
+	end
+
+	-- Gegen eine Wand gelaufen? Dann übernehmen wir die echte Geschwindigkeit.
+	if actual.Magnitude + 4 < velocity.Magnitude then
+		velocity = actual
+	end
+
+	if grounded then
+		-- Reibung
+		local speed = velocity.Magnitude
+		if speed > 0 then
+			local control = math.max(speed, M.StopSpeed)
+			local newSpeed = math.max(speed - control * M.Friction * dt, 0)
+			velocity *= newSpeed / speed
+		end
+		velocity = accelerate(velocity, wishDir, maxSpeed, M.Acceleration, dt, maxSpeed)
+	else
+		-- Luft: Lenkung stark begrenzt, Schwung bleibt erhalten
+		velocity = accelerate(velocity, wishDir, math.min(maxSpeed, M.AirMaxWishSpeed), M.AirAcceleration, dt, maxSpeed)
+	end
+
+	local speed = velocity.Magnitude
+	if speed < 0.05 then
+		velocity = Vector3.zero
+		hum:Move(Vector3.zero, false)
+	else
+		hum.WalkSpeed = speed
+		hum:Move(velocity / speed, false)
+	end
+
+	-- Springen: Leertaste muss jedes Mal neu gedrückt werden
+	if grounded and os.clock() - jumpPressedAt < 0.12 then
+		hum.Jump = true
+		jumpPressedAt = -1
+	end
+
+	info.crouching = crouching
+	info.walking = walking
+	info.crouchAlpha = crouchAlpha
+	return info
+end
+
+return MovementController
+]]></ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBX00000012">
+      <Properties>
+        <string name="Name">Viewmodel</string>
+        <ProtectedString name="Source"><![CDATA[-- First-Person-Viewmodel: AK-47 mit Händen, die an der Kamera hängt.
+-- Animationen (alles prozedural, keine Assets nötig):
+--   Ziehen beim Spawnen, Wackeln beim Laufen, Nachziehen bei Mausbewegung,
+--   federnder Rückstoß, Verschluss fährt zurück, Mündungsfeuer mit Rauch, Nachladen.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local AK47Model = require(Shared:WaitForChild("AK47Model"))
+
+local W = Config.Weapon
+local RUN_SPEED = Config.Movement.RunSpeed
+
+-- Position des Griffs relativ zur Kamera
+-- (rechts unten, leicht zur Bildmitte gedreht, damit man die Seite der Waffe sieht)
+local BASE_OFFSET = CFrame.new(0.7, -0.72, -1.25) * CFrame.Angles(0, math.rad(6), 0)
+-- Beim Blender-Modell kommt die Position aus AK47MeshData (gleich wie im Vorschau-Render)
+local MeshData = require(Shared:WaitForChild("AK47MeshData"))
+local MESH_OFFSET = CFrame.new(MeshData.ViewmodelOffset)
+	* CFrame.Angles(0, math.rad(MeshData.ViewmodelYaw), math.rad(MeshData.ViewmodelRoll))
+local offset = BASE_OFFSET
+
+local GLOVE = Color3.fromRGB(12, 12, 13) -- schwarze Handschuhe
+local SLEEVE = Color3.fromRGB(16, 16, 18) -- schwarzer Anzug
+
+local Viewmodel = {}
+
+local random = Random.new()
+
+local model: Model? = nil
+local magParts: { BasePart } = {}
+local flash: BasePart? = nil
+local flashLight: PointLight? = nil
+local flashUntil = 0
+
+local sway = Vector2.zero
+local bobTime = 0
+local bobAmount = 0
+local equipStart = 0
+
+-- Feder für den Rückstoß: schlägt beim Schuss aus und schwingt gedämpft zurück
+local function newSpring(stiffness: number, damping: number)
+	return { x = Vector3.zero, v = Vector3.zero, k = stiffness, d = damping }
+end
+local function stepSpring(spring, dt: number)
+	local steps = math.max(1, math.ceil(dt / (1 / 240)))
+	local h = dt / steps
+	for _ = 1, steps do
+		local a = -spring.k * spring.x - spring.d * spring.v
+		spring.v += a * h
+		spring.x += spring.v * h
+	end
+	return spring.x
+end
+local recoilPos = newSpring(260, 22) -- Verschiebung (Studs)
+local recoilRot = newSpring(220, 18) -- Drehung (Radiant: Nicken, Gieren, Rollen)
+
+-- Verschluss
+local BOLT_TRAVEL = 0.38 -- Studs (~11 cm wie beim Original)
+local bolt: BasePart? = nil
+local boltBase = CFrame.identity
+local lastShot = -1
+
+-- Mündungsfeuer: mehrere Neon-Zacken (Stern) + Licht + Rauch
+local flashParts: { BasePart } = {}
+local smoke: ParticleEmitter? = nil
+
+-- ── Nachlade-Animation (Keyframes, Zeit 0..1 über Config.Weapon.ReloadTime) ──
+-- Ablauf wie bei der echten AK: Waffe kippen, Magazin nach vorne rauskippen und fallen
+-- lassen, linke Hand holt ein neues, vorne einhaken & nach hinten einrasten,
+-- bei leerem Magazin zusätzlich mit links den Spannhebel ziehen.
+local function deg(x: number, y: number, z: number): CFrame
+	return CFrame.Angles(math.rad(x), math.rad(y), math.rad(z))
+end
+-- Waffe kippt im Uhrzeigersinn (Magazinschacht zeigt zur Kamera)
+local HOLD = CFrame.new(-0.12, 0.10, 0.02) * deg(5, -4, -24)
+local GUN_TACTICAL = {
+	{ 0.00, CFrame.identity },
+	{ 0.12, HOLD },
+	{ 0.40, HOLD * deg(-2, 0, -2) },
+	{ 0.52, HOLD * CFrame.new(0, 0.07, -0.02) * deg(6, 0, 3) }, -- Magazin einrasten: Ruck
+	{ 0.58, HOLD },
+	{ 0.80, CFrame.identity },
+	{ 1.00, CFrame.identity },
+}
+local GUN_EMPTY = {
+	{ 0.00, CFrame.identity },
+	{ 0.12, HOLD },
+	{ 0.40, HOLD * deg(-2, 0, -2) },
+	{ 0.52, HOLD * CFrame.new(0, 0.07, -0.02) * deg(6, 0, 3) },
+	{ 0.60, HOLD },
+	{ 0.68, CFrame.new(-0.05, 0.04, 0.03) * deg(3, 12, 14) }, -- rechte Seite zur Kamera drehen
+	{ 0.75, CFrame.new(-0.05, 0.02, 0.08) * deg(5, 12, 16) }, -- Spannhebel ziehen
+	{ 0.80, CFrame.new(-0.05, 0.06, -0.03) * deg(1, 12, 13) }, -- loslassen: Verschluss knallt vor
+	{ 0.92, CFrame.identity },
+	{ 1.00, CFrame.identity },
+}
+-- Magazin (dreht um seine vordere Oberkante)
+local MAG = {
+	{ 0.00, CFrame.identity },
+	{ 0.14, CFrame.identity },
+	{ 0.22, deg(18, 0, 0) }, -- nach vorne rausgekippt
+	{ 0.30, CFrame.new(0, -1.2, 0.1) * deg(25, 0, 0) }, -- fällt (hier wird es losgelassen)
+	{ 0.40, CFrame.new(0, -1.4, 0.2) * deg(30, 0, 5) }, -- neues Magazin kommt von unten
+	{ 0.48, deg(18, 0, 0) }, -- vorne eingehakt
+	{ 0.55, CFrame.identity }, -- nach hinten eingerastet
+	{ 1.00, CFrame.identity },
+}
+local MAG_DROP_T, MAG_NEW_T = 0.30, 0.40
+-- Linke Hand: Zielposition relativ zur Ruheposition (Studs, Waffen-Achsen).
+-- Der Unterarm dreht sich dabei um den Ellbogen mit (wie ein echter Arm).
+local GRAB_MAG = Vector3.new(0.08, -0.30, 0.78)
+local CHARGE = Vector3.new(0.30, 0.0, 0.59)
+local LEFT_TACTICAL = {
+	{ 0.00, Vector3.zero },
+	{ 0.16, Vector3.zero },
+	{ 0.24, GRAB_MAG }, -- Magazin greifen
+	{ 0.32, Vector3.new(0, -1.7, 0.5) }, -- nach unten aus dem Bild
+	{ 0.40, Vector3.new(0, -1.3, 0.6) }, -- kommt mit neuem Magazin
+	{ 0.48, GRAB_MAG },
+	{ 0.55, GRAB_MAG + Vector3.new(0, 0.06, -0.03) }, -- einrasten
+	{ 0.68, Vector3.zero },
+	{ 1.00, Vector3.zero },
+}
+local LEFT_EMPTY = {
+	{ 0.00, Vector3.zero },
+	{ 0.16, Vector3.zero },
+	{ 0.24, GRAB_MAG },
+	{ 0.32, Vector3.new(0, -1.7, 0.5) },
+	{ 0.40, Vector3.new(0, -1.3, 0.6) },
+	{ 0.48, GRAB_MAG },
+	{ 0.55, GRAB_MAG + Vector3.new(0, 0.06, -0.03) },
+	{ 0.66, CHARGE }, -- über die Waffe zum Spannhebel
+	{ 0.75, CHARGE + Vector3.new(0, 0, 0.38) }, -- zurückziehen
+	{ 0.79, CHARGE + Vector3.new(0, 0.12, 0.30) }, -- loslassen
+	{ 0.92, Vector3.zero },
+	{ 1.00, Vector3.zero },
+}
+local BOLT_EMPTY = { { 0.00, 0 }, { 0.69, 0 }, { 0.75, 1 }, { 0.765, 1 }, { 0.785, 0 }, { 1.00, 0 } }
+
+local function ease(u: number): number
+	return u * u * (3 - 2 * u)
+end
+local function sampleCF(keys, t: number): CFrame
+	if t <= keys[1][1] then
+		return keys[1][2]
+	end
+	for i = 1, #keys - 1 do
+		local a, b = keys[i], keys[i + 1]
+		if t <= b[1] then
+			return a[2]:Lerp(b[2], ease((t - a[1]) / (b[1] - a[1])))
+		end
+	end
+	return keys[#keys][2]
+end
+local function sampleNum(keys, t: number): any -- Zahl oder Vector3
+	if t <= keys[1][1] then
+		return keys[1][2]
+	end
+	for i = 1, #keys - 1 do
+		local a, b = keys[i], keys[i + 1]
+		if t <= b[1] then
+			return a[2] + (b[2] - a[2]) * ease((t - a[1]) / (b[1] - a[1]))
+		end
+	end
+	return keys[#keys][2]
+end
+
+local leftArmParts: { BasePart } = {}
+local leftHandRest = Vector3.zero -- Mitte der linken Hand (Griff-Raum)
+local leftElbow = Vector3.zero -- Drehpunkt des Unterarms (Griff-Raum)
+local partBase: { [BasePart]: CFrame } = {} -- Lage relativ zum Griff
+local magPivot = Vector3.zero
+local lastReloadStart = -1
+local reloadEmpty = false
+local magDropped = false
+
+-- Unterarm als Quader zwischen zwei Punkten
+local function limb(parent: Model, name: string, from: Vector3, to: Vector3, thickness: number, color: Color3)
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Size = Vector3.new(thickness, thickness, (to - from).Magnitude)
+	part.CFrame = CFrame.lookAt((from + to) / 2, to)
+	part.Color = color
+	part.Material = Enum.Material.Fabric
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Parent = parent
+end
+
+local function hand(parent: Model, name: string, at: Vector3, rotation: CFrame)
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Size = Vector3.new(0.22, 0.24, 0.3)
+	part.CFrame = CFrame.new(at) * rotation
+	part.Color = GLOVE
+	part.Material = Enum.Material.Fabric
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Parent = parent
+end
+
+local function build(): Model
+	local vm = AK47Model.build(true)
+	vm.Name = "Viewmodel"
+
+	-- Rechte Hand am Pistolengriff, linke am Handschutz
+	local grip = AK47Model.GRIP_POINT
+	local guard = AK47Model.getLeftHandPoint(vm)
+	local arms = AK47Model.buildArms(vm)
+	if arms then
+		arms.Parent = vm -- realistische Hände aus Blender
+	else
+		hand(vm, "RightHand", grip + Vector3.new(0.03, -0.02, 0.02), CFrame.Angles(math.rad(-15), 0, 0))
+		limb(vm, "RightForearm", grip + Vector3.new(0.06, -0.1, 0.12), grip + Vector3.new(0.45, -1.3, 1.0), 0.3, SLEEVE)
+		hand(vm, "LeftHand", guard + Vector3.new(-0.04, -0.08, 0), CFrame.Angles(0, 0, math.rad(20)))
+		limb(vm, "LeftForearm", guard + Vector3.new(-0.08, -0.15, 0.1), guard + Vector3.new(-0.6, -1.1, 0.95), 0.3, SLEEVE)
+	end
+	offset = if AK47Model.usesMeshModel() then MESH_OFFSET else BASE_OFFSET
+
+	-- Mündungsfeuer: Kern + drei Zacken im Stern, alle unsichtbar bis zum Schuss
+	local muzzleAttachment = AK47Model.getMuzzle(vm)
+	local muzzlePoint = if muzzleAttachment then muzzleAttachment.WorldPosition else AK47Model.MUZZLE_POINT
+	table.clear(flashParts)
+	local function flashPart(name: string, size: Vector3, cf: CFrame, color: Color3): Part
+		local f = Instance.new("Part")
+		f.Name = name
+		f.Size = size
+		f.CFrame = cf
+		f.Color = color
+		f.Material = Enum.Material.Neon
+		f.Transparency = 1
+		f.Anchored = true
+		f.CanCollide = false
+		f.CanQuery = false
+		f.CanTouch = false
+		f.CastShadow = false
+		f.Parent = vm
+		table.insert(flashParts, f)
+		return f
+	end
+	local core = flashPart("Flash", Vector3.new(0.22, 0.22, 0.45), CFrame.new(muzzlePoint + Vector3.new(0, 0, -0.2)), Color3.fromRGB(255, 230, 160))
+	for i = 0, 2 do
+		flashPart(
+			"FlashProng",
+			Vector3.new(0.05, 0.55, 0.05),
+			CFrame.new(muzzlePoint + Vector3.new(0, 0, -0.12)) * CFrame.Angles(0, 0, math.rad(60 * i)),
+			Color3.fromRGB(255, 170, 70)
+		)
+	end
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 180, 90)
+	light.Brightness = 5
+	light.Range = 14
+	light.Enabled = false
+	light.Parent = core
+	flash = core
+	flashLight = light
+
+	-- Rauch an der Mündung
+	if muzzleAttachment then
+		local emitter = Instance.new("ParticleEmitter")
+		emitter.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		emitter.Enabled = false
+		emitter.Lifetime = NumberRange.new(0.5, 0.9)
+		emitter.Speed = NumberRange.new(1, 2.5)
+		emitter.SpreadAngle = Vector2.new(15, 15)
+		emitter.EmissionDirection = Enum.NormalId.Front
+		emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 0.9) })
+		emitter.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.75), NumberSequenceKeypoint.new(1, 1) })
+		emitter.Color = ColorSequence.new(Color3.fromRGB(190, 190, 190))
+		emitter.RotSpeed = NumberRange.new(-40, 40)
+		emitter.Rotation = NumberRange.new(0, 360)
+		emitter.LightInfluence = 1
+		emitter.Parent = muzzleAttachment
+		smoke = emitter
+	end
+
+	-- Verschluss merken (Position relativ zum Griff)
+	bolt = AK47Model.getBolt(vm)
+	if bolt and vm.PrimaryPart then
+		boltBase = vm.PrimaryPart.CFrame:ToObjectSpace(bolt.CFrame)
+	end
+
+	table.clear(magParts)
+	table.clear(leftArmParts)
+	table.clear(partBase)
+	local handle = vm.PrimaryPart :: BasePart
+	local magTop, magFront = -math.huge, math.huge
+	local handSum, handCount, sleeveSum, sleeveCount = Vector3.zero, 0, Vector3.zero, 0
+	for _, part in vm:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.CastShadow = false
+			local base = handle.CFrame:ToObjectSpace(part.CFrame)
+			if part.Name == "Mag" or part:FindFirstAncestor("Mag") then
+				table.insert(magParts, part)
+				partBase[part] = base
+				magTop = math.max(magTop, base.Position.Y + part.Size.Y / 2)
+				magFront = math.min(magFront, base.Position.Z - part.Size.Z / 2)
+			elseif part.Name == "GloveL" or part.Name == "LeftHand" then
+				table.insert(leftArmParts, part)
+				partBase[part] = base
+				handSum += base.Position
+				handCount += 1
+			elseif part.Name == "SleeveL" or part.Name == "LeftForearm" then
+				table.insert(leftArmParts, part)
+				partBase[part] = base
+				sleeveSum += base.Position
+				sleeveCount += 1
+			end
+		end
+	end
+	if #magParts > 0 then
+		magPivot = Vector3.new(0, magTop, magFront) -- vordere Oberkante: hier kippt das Magazin
+	end
+	if handCount > 0 and sleeveCount > 0 then
+		leftHandRest = handSum / handCount
+		local sleeveCenter = sleeveSum / sleeveCount
+		leftElbow = sleeveCenter * 2 - leftHandRest -- Ärmelende gegenüber der Hand
+	end
+	return vm
+end
+
+function Viewmodel.onSpawn()
+	if not model then
+		model = build()
+	end
+	equipStart = os.clock()
+	recoilPos.x, recoilPos.v = Vector3.zero, Vector3.zero
+	recoilRot.x, recoilRot.v = Vector3.zero, Vector3.zero
+end
+
+function Viewmodel.onShot()
+	-- Federstoß: nach hinten & leicht hoch, zufälliges Gieren/Rollen
+	recoilPos.v += Vector3.new(random:NextNumber(-0.4, 0.4), random:NextNumber(0.6, 1.0), random:NextNumber(2.6, 3.2))
+	recoilRot.v += Vector3.new(random:NextNumber(1.6, 2.1), random:NextNumber(-0.5, 0.5), random:NextNumber(-1.2, 1.2))
+	flashUntil = os.clock() + 0.045
+	lastShot = os.clock()
+	if smoke then
+		smoke:Emit(2)
+	end
+end
+
+-- Position & Ausrichtung der Auswurföffnung (für Patronenhülsen)
+function Viewmodel.getEjectCFrame(): CFrame?
+	local eject = model and AK47Model.getEject(model)
+	return eject and eject.WorldCFrame
+end
+
+function Viewmodel.getMuzzlePosition(): Vector3?
+	local muzzle = model and AK47Model.getMuzzle(model)
+	return muzzle and muzzle.WorldPosition
+end
+
+-- weaponState: Zustand aus WeaponController.getState()
+function Viewmodel.update(dt: number, cameraCFrame: CFrame, move, mouseDelta: Vector2, weaponState, visible: boolean)
+	local vm = model
+	if not vm then
+		return
+	end
+	if not visible then
+		vm.Parent = nil
+		return
+	end
+	vm.Parent = workspace.CurrentCamera
+	local now = os.clock()
+
+	-- Nachziehen bei Mausbewegung
+	local swayTarget = Vector2.new(
+		math.clamp(-mouseDelta.X * 0.0016, -0.08, 0.08),
+		math.clamp(-mouseDelta.Y * 0.0016, -0.08, 0.08)
+	)
+	sway = sway:Lerp(swayTarget, math.min(1, dt * 12))
+
+	-- Wackeln beim Laufen
+	local speedFraction = if move.grounded then math.clamp(move.speed / RUN_SPEED, 0, 1) else 0
+	bobAmount += (speedFraction - bobAmount) * math.min(1, dt * 8)
+	bobTime += dt * (4 + move.speed * 0.45)
+	local bob = CFrame.new(math.sin(bobTime) * 0.035 * bobAmount, -math.abs(math.cos(bobTime)) * 0.03 * bobAmount, 0)
+	local airOffset = if move.grounded then CFrame.identity else CFrame.new(0, -0.04, 0) * CFrame.Angles(math.rad(-3), 0, 0)
+
+	-- Rückstoß (Federn)
+	local rp = stepSpring(recoilPos, dt)
+	local rr = stepSpring(recoilRot, dt)
+	-- (pro Schuss ca. 0,1 Studs nach hinten und ~4,5° nach oben)
+	local kickCF = CFrame.new(rp.X, rp.Y, rp.Z) * CFrame.Angles(rr.X, rr.Y, rr.Z)
+
+	-- Ziehen nach dem Spawnen
+	local equip = math.clamp((now - equipStart) / W.EquipTime, 0, 1)
+	local e = 1 - (1 - equip) ^ 3
+	local equipCF = CFrame.new(0, -0.9 * (1 - e), 0.3 * (1 - e)) * CFrame.Angles(math.rad(-50) * (1 - e), 0, 0)
+
+	-- Nachladen (Fortschritt 0..1)
+	local reloadT = -1
+	if weaponState.reloading then
+		if weaponState.reloadStart ~= lastReloadStart then
+			lastReloadStart = weaponState.reloadStart
+			reloadEmpty = weaponState.ammo <= 0 -- leer -> zusätzlich Spannhebel ziehen
+			magDropped = false
+			if Config.Sounds.Reload ~= "" then
+				local sound = Instance.new("Sound")
+				sound.SoundId = Config.Sounds.Reload
+				sound.Parent = workspace.CurrentCamera
+				sound:Play()
+				game:GetService("Debris"):AddItem(sound, W.ReloadTime + 1)
+			end
+		end
+		reloadT = math.clamp((now - weaponState.reloadStart) / W.ReloadTime, 0, 1)
+	end
+	local reloading = reloadT >= 0
+	local reloadCF = if reloading then sampleCF(if reloadEmpty then GUN_EMPTY else GUN_TACTICAL, reloadT) else CFrame.identity
+	local magCF = if reloading then sampleCF(MAG, reloadT) else CFrame.identity
+	local leftCF = CFrame.identity
+	if reloading then
+		-- Hand zur Zielposition, Unterarm dreht um den Ellbogen mit
+		local delta: Vector3 = sampleNum(if reloadEmpty then LEFT_EMPTY else LEFT_TACTICAL, reloadT)
+		local from = leftHandRest - leftElbow
+		local to = leftHandRest + delta - leftElbow
+		local axis = from:Cross(to)
+		local rot = CFrame.identity
+		if axis.Magnitude > 1e-6 then
+			local angle = math.acos(math.clamp(from.Unit:Dot(to.Unit), -1, 1))
+			rot = CFrame.fromAxisAngle(axis.Unit, angle)
+		end
+		local slide = (leftHandRest + delta) - (leftElbow + rot * from)
+		leftCF = CFrame.new(slide) * CFrame.new(leftElbow) * rot * CFrame.new(-leftElbow)
+	end
+	local magHidden = reloading and reloadT > MAG_DROP_T and reloadT < MAG_NEW_T
+
+	-- Ducken: Waffe minimal näher
+	local crouchCF = CFrame.new(0.03 * move.crouchAlpha, 0.03 * move.crouchAlpha, 0)
+
+	vm:PivotTo(
+		cameraCFrame
+			* offset
+			* bob
+			* airOffset
+			* crouchCF
+			* CFrame.Angles(sway.Y, sway.X, sway.X * 0.6)
+			* kickCF
+			* reloadCF
+			* equipCF
+	)
+
+	local handleCF = (vm.PrimaryPart :: BasePart).CFrame
+
+	-- Verschluss: beim Schuss schnell zurück & vor (ca. 70 ms), beim leeren Nachladen gezogen
+	if bolt then
+		local t = (now - lastShot) / 0.07
+		local travel = if t < 0.35 then t / 0.35 elseif t < 1 then 1 - (t - 0.35) / 0.65 else 0
+		if reloading and reloadEmpty then
+			travel = math.max(travel, sampleNum(BOLT_EMPTY, reloadT))
+		end
+		bolt.CFrame = handleCF * boltBase * CFrame.new(0, 0, BOLT_TRAVEL * travel)
+	end
+
+	-- Magazin: kippt um die vordere Oberkante, fällt raus, neues kommt von unten
+	local magOffset = CFrame.new(magPivot) * magCF * CFrame.new(-magPivot)
+	for _, part in magParts do
+		part.CFrame = handleCF * magOffset * partBase[part]
+		part.Transparency = if magHidden then 1 else 0
+	end
+	if reloading and not magDropped and reloadT >= MAG_DROP_T and #magParts > 0 then
+		magDropped = true
+		-- altes Magazin als Physik-Kopie fallen lassen
+		local dropped = Instance.new("Model")
+		dropped.Name = "DroppedMag"
+		local first: BasePart? = nil
+		for _, part in magParts do
+			local copy = part:Clone()
+			copy.Anchored = false
+			copy.CanCollide = false
+			copy.CanQuery = false
+			copy.Transparency = 0
+			copy.Parent = dropped
+			if first then
+				local w = Instance.new("WeldConstraint")
+				w.Part0 = first
+				w.Part1 = copy
+				w.Parent = copy
+			else
+				first = copy
+			end
+		end
+		dropped.Parent = workspace
+		if first then
+			first.AssemblyLinearVelocity = handleCF.UpVector * -6 + handleCF.LookVector * 1.5
+			first.AssemblyAngularVelocity = handleCF.RightVector * 4
+			task.delay(0.12, function()
+				for _, c in dropped:GetChildren() do
+					if c:IsA("BasePart") then
+						c.CanCollide = true
+					end
+				end
+			end)
+		end
+		game:GetService("Debris"):AddItem(dropped, 6)
+	end
+
+	-- Linke Hand (mit Ärmel) bewegt sich mit
+	for _, part in leftArmParts do
+		part.CFrame = handleCF * leftCF * partBase[part]
+	end
+
+	-- Mündungsfeuer: jedes Mal zufällig gedreht & skaliert
+	local showFlash = now < flashUntil
+	if flashLight then
+		flashLight.Enabled = showFlash
+	end
+	local spin = CFrame.Angles(0, 0, random:NextNumber(0, math.pi))
+	for _, part in flashParts do
+		part.Transparency = if showFlash then random:NextNumber(0.05, 0.35) else 1
+		if showFlash then
+			part.CFrame *= spin
+		end
+	end
+end
+
+return Viewmodel
+]]></ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBX00000013">
+      <Properties>
+        <string name="Name">WeaponController</string>
+        <ProtectedString name="Source"><![CDATA[-- Client-seitige AK-Logik: Feuerrate, Ungenauigkeit, Spraymuster, Nachladen.
+-- Schüsse werden sofort lokal dargestellt; Treffer & Schaden berechnet der Server.
+--
+-- Wohin eine Kugel fliegt =
+--   Blickrichtung
+--   + Rückstoß aus dem Spraymuster (je länger man feuert, desto höher/seitlicher)
+--   + zufällige Streuung (Stehen < Gehen < Laufen < Springen; wächst mit jedem Schuss)
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+
+local W = Config.Weapon
+local I = W.Inaccuracy
+local RUN_SPEED = Config.Movement.RunSpeed
+
+local WeaponController = {}
+
+-- Wird von Main gesetzt: (hitPosition, raycastResult?) -> ()
+WeaponController.onShot = function(_hitPos: Vector3, _result: RaycastResult?) end
+
+local rng = Random.new()
+local triggerHeld = false
+
+local state = {
+	ammo = W.MagazineSize,
+	reserve = W.ReserveAmmo,
+	reloading = false,
+	reloadStart = 0,
+	nextShot = 0,
+	lastShot = -math.huge,
+	spray = 0, -- Position im Spraymuster
+	recoil = Vector2.zero, -- (hoch, rechts) in Grad
+	fireInaccuracy = 0,
+	inaccuracy = 0,
+	equipTime = 0,
+	kick = 0, -- kurzer visueller Kamera-Ruck
+	shake = Vector2.zero, -- zufälliges Kamera-Zittern pro Schuss
+}
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		triggerHeld = true
+	elseif not gameProcessed and input.KeyCode == Enum.KeyCode.R then
+		WeaponController.reload()
+	end
+end)
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		triggerHeld = false
+	end
+end)
+
+Remotes.Ammo.OnClientEvent:Connect(function(ammo: number, reserve: number, reloading: boolean)
+	state.ammo = ammo
+	state.reserve = reserve
+	if reloading and not state.reloading then
+		state.reloadStart = os.clock()
+	end
+	state.reloading = reloading
+end)
+
+function WeaponController.reset()
+	state.ammo = W.MagazineSize
+	state.reserve = W.ReserveAmmo
+	state.reloading = false
+	state.spray = 0
+	state.recoil = Vector2.zero
+	state.fireInaccuracy = 0
+	state.kick = 0
+	state.shake = Vector2.zero
+	state.equipTime = os.clock()
+	triggerHeld = false
+end
+
+function WeaponController.reload()
+	if state.reloading or state.ammo >= W.MagazineSize or state.reserve <= 0 then
+		return
+	end
+	state.reloading = true
+	state.reloadStart = os.clock()
+	Remotes.Reload:FireServer()
+end
+
+local function computeInaccuracy(move): number
+	local base = I.Stand + (I.Crouch - I.Stand) * move.crouchAlpha
+	local threshold = RUN_SPEED * I.AccurateSpeedFraction
+	local moveFraction = math.clamp((move.speed - threshold) / (RUN_SPEED - threshold), 0, 1)
+	local air = if move.grounded then 0 else I.Air
+	return base + I.Move * moveFraction + air + state.fireInaccuracy
+end
+
+local function fire(eye: Vector3, camera, char: Model)
+	-- 1) Richtung = Blick + Rückstoß + zufällige Streuung
+	local aim = camera.getCFrame(eye, state.recoil.X, state.recoil.Y)
+	local radius = math.rad(state.inaccuracy) * rng:NextNumber() -- mittig gewichtet
+	local angle = rng:NextNumber(0, math.pi * 2)
+	local direction = (aim * CFrame.Angles(radius * math.sin(angle), radius * math.cos(angle), 0)).LookVector
+
+	Remotes.Fire:FireServer(eye, direction)
+
+	-- 2) Lokaler Raycast nur für sofortige Effekte
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { char, workspace.CurrentCamera }
+	local result = workspace:Raycast(eye, direction * W.Range, params)
+	local hitPos = if result then result.Position else eye + direction * W.Range
+	WeaponController.onShot(hitPos, result)
+
+	-- 3) Rückstoß & Ungenauigkeit für den NÄCHSTEN Schuss
+	local index = math.min(math.floor(state.spray) + 1, #W.SprayPattern)
+	local pattern = W.SprayPattern[index]
+	state.recoil += Vector2.new(pattern[1], pattern[2]) * W.RecoilScale
+	state.spray += 1
+	state.fireInaccuracy = math.min(state.fireInaccuracy + I.PerShot, I.FireMax)
+	state.kick = 1
+	state.shake += Vector2.new(rng:NextNumber(-0.15, 0.25), rng:NextNumber(-0.35, 0.35))
+
+	state.ammo -= 1
+	state.lastShot = os.clock()
+end
+
+-- move: MoveInfo, camera: CameraController, canFire: lebt & hat die Waffe
+function WeaponController.update(dt: number, move, eye: Vector3, camera, char: Model, canFire: boolean)
+	local now = os.clock()
+
+	-- Erholung
+	state.fireInaccuracy *= math.exp(-dt / I.RecoveryTime)
+	state.kick *= math.exp(-dt * 18)
+	state.shake *= math.exp(-dt * 22)
+	if now - state.lastShot > W.FireInterval * 1.6 then
+		state.recoil *= math.exp(-dt * W.RecoilRecovery)
+		state.spray = math.max(0, state.spray - dt * W.SprayResetRate)
+	end
+	-- Sicherheitsnetz, falls eine Server-Antwort verloren geht
+	if state.reloading and now - state.reloadStart > W.ReloadTime + 2 then
+		state.reloading = false
+	end
+
+	state.inaccuracy = computeInaccuracy(move)
+
+	if canFire and triggerHeld and not state.reloading and now - state.equipTime > W.EquipTime then
+		if state.ammo <= 0 then
+			WeaponController.reload()
+		elseif now >= state.nextShot then
+			fire(eye, camera, char)
+			-- exakter Takt bei Dauerfeuer (unabhängig von der Framerate)
+			state.nextShot = math.max(state.nextShot, now - dt) + W.FireInterval
+		end
+	end
+end
+
+-- Was die Kamera vom Rückstoß zeigt (Grad: hoch, rechts)
+function WeaponController.getViewPunch(): Vector2
+	return state.recoil * W.ViewPunchScale + Vector2.new(state.kick * 0.6, 0) + state.shake
+end
+
+function WeaponController.getState()
+	return state
+end
+
+return WeaponController
+]]></ProtectedString>
+      </Properties>
+    </Item>
+  </Item>
+  <Item class="StarterCharacterScripts" referent="RBX00000016">
+    <Properties>
+      <string name="Name">StarterCharacterScripts</string>
+    </Properties>
+    <Item class="Script" referent="RBX00000015">
+      <Properties>
+        <string name="Name">Health</string>
+        <ProtectedString name="Source"><![CDATA[-- Dieses leere Skript ersetzt Robloxs Standard-"Health"-Skript
+-- und schaltet damit die automatische Lebensregeneration ab.
+]]></ProtectedString>
+      </Properties>
+    </Item>
+  </Item>
+</Item>
+</roblox>

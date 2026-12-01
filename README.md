@@ -76,6 +76,15 @@ src/
 
 ## In Roblox Studio laden
 
+### Am einfachsten: fertige Place-Datei
+
+`place/1v1-Shooter.rbxlx` enthält alle Skripte an der richtigen Stelle. Datei herunterladen,
+in Roblox Studio öffnen (**Datei → Öffnen** oder Doppelklick), **Play** drücken – fertig.
+Danach nur noch die 3D-Modelle importieren (Abschnitt „Realistische AK-47 & Hände“).
+Nach Code-Änderungen neu bauen mit `python tools/build_place.py`.
+
+### Mit Rojo (für Entwickler)
+
 1. Rojo installieren, z. B. über [Rokit](https://github.com/rojo-rbx/rokit): `rokit install`
 2. Das **Rojo-Plugin** in Roblox Studio installieren.
 3. Im Projektordner `rojo serve` ausführen.

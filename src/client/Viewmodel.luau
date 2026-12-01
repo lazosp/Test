@@ -73,12 +73,13 @@ local smoke: ParticleEmitter? = nil
 local function deg(x: number, y: number, z: number): CFrame
 	return CFrame.Angles(math.rad(x), math.rad(y), math.rad(z))
 end
-local HOLD = CFrame.new(-0.06, 0.03, 0.05) * deg(7, -7, 30)
+-- Waffe kippt im Uhrzeigersinn (Magazinschacht zeigt zur Kamera)
+local HOLD = CFrame.new(-0.12, 0.10, 0.02) * deg(5, -4, -24)
 local GUN_TACTICAL = {
 	{ 0.00, CFrame.identity },
 	{ 0.12, HOLD },
-	{ 0.40, HOLD * deg(-2, 0, 2) },
-	{ 0.52, HOLD * CFrame.new(0, 0.07, -0.02) * deg(6, 0, -3) }, -- Magazin einrasten: Ruck
+	{ 0.40, HOLD * deg(-2, 0, -2) },
+	{ 0.52, HOLD * CFrame.new(0, 0.07, -0.02) * deg(6, 0, 3) }, -- Magazin einrasten: Ruck
 	{ 0.58, HOLD },
 	{ 0.80, CFrame.identity },
 	{ 1.00, CFrame.identity },
@@ -86,12 +87,12 @@ local GUN_TACTICAL = {
 local GUN_EMPTY = {
 	{ 0.00, CFrame.identity },
 	{ 0.12, HOLD },
-	{ 0.40, HOLD * deg(-2, 0, 2) },
-	{ 0.52, HOLD * CFrame.new(0, 0.07, -0.02) * deg(6, 0, -3) },
+	{ 0.40, HOLD * deg(-2, 0, -2) },
+	{ 0.52, HOLD * CFrame.new(0, 0.07, -0.02) * deg(6, 0, 3) },
 	{ 0.60, HOLD },
-	{ 0.68, CFrame.new(0.02, 0.02, 0.03) * deg(3, 8, -18) }, -- zur linken Seite drehen
-	{ 0.75, CFrame.new(0.02, 0.0, 0.08) * deg(5, 8, -20) }, -- Spannhebel ziehen
-	{ 0.80, CFrame.new(0.02, 0.04, -0.03) * deg(1, 8, -18) }, -- loslassen: Verschluss knallt vor
+	{ 0.68, CFrame.new(-0.05, 0.04, 0.03) * deg(3, 12, 14) }, -- rechte Seite zur Kamera drehen
+	{ 0.75, CFrame.new(-0.05, 0.02, 0.08) * deg(5, 12, 16) }, -- Spannhebel ziehen
+	{ 0.80, CFrame.new(-0.05, 0.06, -0.03) * deg(1, 12, 13) }, -- loslassen: Verschluss knallt vor
 	{ 0.92, CFrame.identity },
 	{ 1.00, CFrame.identity },
 }
@@ -107,33 +108,34 @@ local MAG = {
 	{ 1.00, CFrame.identity },
 }
 local MAG_DROP_T, MAG_NEW_T = 0.30, 0.40
--- Linke Hand (Verschiebung relativ zur Waffe)
-local GRAB_MAG = CFrame.new(0.05, -0.28, 0.75) * deg(0, 0, 10)
+-- Linke Hand: Zielposition relativ zur Ruheposition (Studs, Waffen-Achsen).
+-- Der Unterarm dreht sich dabei um den Ellbogen mit (wie ein echter Arm).
+local GRAB_MAG = Vector3.new(0.08, -0.30, 0.78)
+local CHARGE = Vector3.new(0.30, 0.0, 0.59)
 local LEFT_TACTICAL = {
-	{ 0.00, CFrame.identity },
-	{ 0.16, CFrame.identity },
-	{ 0.24, GRAB_MAG },
-	{ 0.32, CFrame.new(0, -1.7, 0.6) * deg(-10, 0, 15) }, -- nach unten aus dem Bild
-	{ 0.40, CFrame.new(0, -1.35, 0.65) * deg(-5, 0, 12) }, -- kommt mit neuem Magazin
+	{ 0.00, Vector3.zero },
+	{ 0.16, Vector3.zero },
+	{ 0.24, GRAB_MAG }, -- Magazin greifen
+	{ 0.32, Vector3.new(0, -1.7, 0.5) }, -- nach unten aus dem Bild
+	{ 0.40, Vector3.new(0, -1.3, 0.6) }, -- kommt mit neuem Magazin
 	{ 0.48, GRAB_MAG },
-	{ 0.55, GRAB_MAG * CFrame.new(0, 0.06, -0.03) },
-	{ 0.68, CFrame.identity },
-	{ 1.00, CFrame.identity },
+	{ 0.55, GRAB_MAG + Vector3.new(0, 0.06, -0.03) }, -- einrasten
+	{ 0.68, Vector3.zero },
+	{ 1.00, Vector3.zero },
 }
-local CHARGING = CFrame.new(0.32, 0.32, 0.55) * deg(0, 0, -25)
 local LEFT_EMPTY = {
-	{ 0.00, CFrame.identity },
-	{ 0.16, CFrame.identity },
+	{ 0.00, Vector3.zero },
+	{ 0.16, Vector3.zero },
 	{ 0.24, GRAB_MAG },
-	{ 0.32, CFrame.new(0, -1.7, 0.6) * deg(-10, 0, 15) },
-	{ 0.40, CFrame.new(0, -1.35, 0.65) * deg(-5, 0, 12) },
+	{ 0.32, Vector3.new(0, -1.7, 0.5) },
+	{ 0.40, Vector3.new(0, -1.3, 0.6) },
 	{ 0.48, GRAB_MAG },
-	{ 0.55, GRAB_MAG * CFrame.new(0, 0.06, -0.03) },
-	{ 0.66, CHARGING }, -- über die Waffe zum Spannhebel
-	{ 0.75, CHARGING * CFrame.new(0, 0, 0.38) }, -- zurückziehen
-	{ 0.79, CHARGING * CFrame.new(0, 0.12, 0.3) }, -- loslassen
-	{ 0.92, CFrame.identity },
-	{ 1.00, CFrame.identity },
+	{ 0.55, GRAB_MAG + Vector3.new(0, 0.06, -0.03) },
+	{ 0.66, CHARGE }, -- über die Waffe zum Spannhebel
+	{ 0.75, CHARGE + Vector3.new(0, 0, 0.38) }, -- zurückziehen
+	{ 0.79, CHARGE + Vector3.new(0, 0.12, 0.30) }, -- loslassen
+	{ 0.92, Vector3.zero },
+	{ 1.00, Vector3.zero },
 }
 local BOLT_EMPTY = { { 0.00, 0 }, { 0.69, 0 }, { 0.75, 1 }, { 0.765, 1 }, { 0.785, 0 }, { 1.00, 0 } }
 
@@ -152,7 +154,7 @@ local function sampleCF(keys, t: number): CFrame
 	end
 	return keys[#keys][2]
 end
-local function sampleNum(keys, t: number): number
+local function sampleNum(keys, t: number): any -- Zahl oder Vector3
 	if t <= keys[1][1] then
 		return keys[1][2]
 	end
@@ -166,6 +168,8 @@ local function sampleNum(keys, t: number): number
 end
 
 local leftArmParts: { BasePart } = {}
+local leftHandRest = Vector3.zero -- Mitte der linken Hand (Griff-Raum)
+local leftElbow = Vector3.zero -- Drehpunkt des Unterarms (Griff-Raum)
 local partBase: { [BasePart]: CFrame } = {} -- Lage relativ zum Griff
 local magPivot = Vector3.zero
 local lastReloadStart = -1
@@ -290,6 +294,7 @@ local function build(): Model
 	table.clear(partBase)
 	local handle = vm.PrimaryPart :: BasePart
 	local magTop, magFront = -math.huge, math.huge
+	local handSum, handCount, sleeveSum, sleeveCount = Vector3.zero, 0, Vector3.zero, 0
 	for _, part in vm:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.CastShadow = false
@@ -299,14 +304,26 @@ local function build(): Model
 				partBase[part] = base
 				magTop = math.max(magTop, base.Position.Y + part.Size.Y / 2)
 				magFront = math.min(magFront, base.Position.Z - part.Size.Z / 2)
-			elseif part.Name == "GloveL" or part.Name == "SleeveL" or part.Name == "LeftHand" or part.Name == "LeftForearm" then
+			elseif part.Name == "GloveL" or part.Name == "LeftHand" then
 				table.insert(leftArmParts, part)
 				partBase[part] = base
+				handSum += base.Position
+				handCount += 1
+			elseif part.Name == "SleeveL" or part.Name == "LeftForearm" then
+				table.insert(leftArmParts, part)
+				partBase[part] = base
+				sleeveSum += base.Position
+				sleeveCount += 1
 			end
 		end
 	end
 	if #magParts > 0 then
 		magPivot = Vector3.new(0, magTop, magFront) -- vordere Oberkante: hier kippt das Magazin
+	end
+	if handCount > 0 and sleeveCount > 0 then
+		leftHandRest = handSum / handCount
+		local sleeveCenter = sleeveSum / sleeveCount
+		leftElbow = sleeveCenter * 2 - leftHandRest -- Ärmelende gegenüber der Hand
 	end
 	return vm
 end
@@ -400,7 +417,21 @@ function Viewmodel.update(dt: number, cameraCFrame: CFrame, move, mouseDelta: Ve
 	local reloading = reloadT >= 0
 	local reloadCF = if reloading then sampleCF(if reloadEmpty then GUN_EMPTY else GUN_TACTICAL, reloadT) else CFrame.identity
 	local magCF = if reloading then sampleCF(MAG, reloadT) else CFrame.identity
-	local leftCF = if reloading then sampleCF(if reloadEmpty then LEFT_EMPTY else LEFT_TACTICAL, reloadT) else CFrame.identity
+	local leftCF = CFrame.identity
+	if reloading then
+		-- Hand zur Zielposition, Unterarm dreht um den Ellbogen mit
+		local delta: Vector3 = sampleNum(if reloadEmpty then LEFT_EMPTY else LEFT_TACTICAL, reloadT)
+		local from = leftHandRest - leftElbow
+		local to = leftHandRest + delta - leftElbow
+		local axis = from:Cross(to)
+		local rot = CFrame.identity
+		if axis.Magnitude > 1e-6 then
+			local angle = math.acos(math.clamp(from.Unit:Dot(to.Unit), -1, 1))
+			rot = CFrame.fromAxisAngle(axis.Unit, angle)
+		end
+		local slide = (leftHandRest + delta) - (leftElbow + rot * from)
+		leftCF = CFrame.new(slide) * CFrame.new(leftElbow) * rot * CFrame.new(-leftElbow)
+	end
 	local magHidden = reloading and reloadT > MAG_DROP_T and reloadT < MAG_NEW_T
 
 	-- Ducken: Waffe minimal näher

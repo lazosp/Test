@@ -1,6 +1,12 @@
 -- Visuelle Effekte: Leuchtspur, Einschusslöcher, Funken, Treffer am Körper, Sounds.
 
 local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local B = Config.Blood
 
 local Effects = {}
 
@@ -40,17 +46,121 @@ function Effects.tracer(from: Vector3, to: Vector3)
 	Debris:AddItem(beam, 0.035)
 end
 
-function Effects.impact(position: Vector3, normal: Vector3?, hitCharacter: boolean)
+-- ── Blut ─────────────────────────────────────────────────────────────
+local rng = Random.new()
+local BLOOD = Color3.fromRGB(105, 6, 6)
+local splats: { { BasePart } } = {}
+
+-- Raycasts für Blutflecken sollen keine Charaktere treffen
+local function worldOnlyParams(): RaycastParams
+	local exclude: { Instance } = { folder, workspace.CurrentCamera }
+	for _, p in Players:GetPlayers() do
+		if p.Character then
+			table.insert(exclude, p.Character)
+		end
+	end
+	local dummies = workspace:FindFirstChild("TrainingDummies")
+	if dummies then
+		table.insert(exclude, dummies)
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = exclude
+	return params
+end
+
+-- Unregelmäßiger Blutfleck aus mehreren überlappenden Scheiben, liegt flach auf der Fläche
+local function addSplat(position: Vector3, normal: Vector3, size: number)
+	local base = CFrame.lookAt(position + normal * 0.012, position + normal * 2)
+	local parts = {}
+	for i = 1, rng:NextInteger(3, 5) do
+		local disc = effectPart()
+		disc.Shape = Enum.PartType.Cylinder
+		local r = size * rng:NextNumber(0.35, 1)
+		disc.Size = Vector3.new(0.02 + i * 0.003, r, r)
+		disc.CFrame = base
+			* CFrame.new(rng:NextNumber(-0.4, 0.4) * size, rng:NextNumber(-0.4, 0.4) * size, 0)
+			* CFrame.Angles(0, math.rad(90), 0)
+		local shade = rng:NextNumber(0.75, 1.1)
+		disc.Color = Color3.new(BLOOD.R * shade, BLOOD.G * shade, BLOOD.B * shade)
+		disc.Material = Enum.Material.SmoothPlastic
+		disc.Reflectance = 0.05
+		disc.Parent = folder
+		table.insert(parts, disc)
+	end
+	table.insert(splats, parts)
+	if #splats > B.MaxSplats then
+		for _, part in table.remove(splats, 1) :: { BasePart } do
+			part:Destroy()
+		end
+	end
+	task.delay(B.SplatLifetime, function()
+		for _, part in parts do
+			if part.Parent then
+				TweenService:Create(part, TweenInfo.new(2), { Transparency = 1 }):Play()
+				Debris:AddItem(part, 2.1)
+			end
+		end
+	end)
+end
+
+-- Treffer an einem Körper: Sprühnebel, fliegende Tropfen, Flecken an Wand & Boden
+function Effects.blood(position: Vector3, direction: Vector3?)
+	if not B.Enabled then
+		return
+	end
+	local dir = if direction and direction.Magnitude > 0 then direction.Unit else Vector3.new(0, 0, -1)
+
+	-- Sprühnebel (dehnt sich kurz aus und verblasst)
+	local mist = effectPart()
+	mist.Shape = Enum.PartType.Ball
+	mist.Material = Enum.Material.SmoothPlastic
+	mist.Color = BLOOD
+	mist.Transparency = 0.35
+	mist.Size = Vector3.new(0.3, 0.3, 0.3)
+	mist.Position = position + dir * 0.2
+	mist.Parent = folder
+	TweenService:Create(mist, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(1.3, 1.3, 1.3),
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(mist, 0.2)
+
+	-- Tropfen fliegen in Schussrichtung weiter und fallen runter
+	for _ = 1, B.Droplets do
+		local drop = Instance.new("Part")
+		local s = rng:NextNumber(0.06, 0.14)
+		drop.Size = Vector3.new(s, s, s * 1.6)
+		drop.Color = BLOOD
+		drop.Material = Enum.Material.SmoothPlastic
+		drop.CanCollide = false
+		drop.CanQuery = false
+		drop.CanTouch = false
+		drop.CastShadow = false
+		drop.Position = position
+		drop.Parent = folder
+		local spread = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(-0.5, 1), rng:NextNumber(-1, 1)) * 0.6
+		drop.AssemblyLinearVelocity = (dir + spread).Unit * rng:NextNumber(6, 16) + Vector3.new(0, 2, 0)
+		Debris:AddItem(drop, 0.9)
+	end
+
+	local params = worldOnlyParams()
+	-- Spritzer an der Wand hinter dem Gegner
+	local wall = workspace:Raycast(position + dir * 0.3, dir * 10, params)
+	if wall then
+		addSplat(wall.Position, wall.Normal, rng:NextNumber(0.7, 1.4))
+	end
+	-- Fleck am Boden unter / leicht hinter dem Treffer
+	local floorStart = position + Vector3.new(dir.X, 0, dir.Z) * rng:NextNumber(0.5, 2.5)
+	local floor = workspace:Raycast(floorStart, Vector3.new(0, -15, 0), params)
+	if floor then
+		addSplat(floor.Position, floor.Normal, rng:NextNumber(0.5, 1.1))
+	end
+end
+
+function Effects.impact(position: Vector3, normal: Vector3?, hitCharacter: boolean, direction: Vector3?)
 	if hitCharacter then
-		-- kleiner roter "Treffer"-Puff im Roblox-Stil
-		local puff = effectPart()
-		puff.Shape = Enum.PartType.Ball
-		puff.Material = Enum.Material.Neon
-		puff.Color = Color3.fromRGB(200, 30, 30)
-		puff.Size = Vector3.new(0.35, 0.35, 0.35)
-		puff.Position = position
-		puff.Parent = folder
-		Debris:AddItem(puff, 0.08)
+		Effects.blood(position, direction)
 		return
 	end
 	if not normal then

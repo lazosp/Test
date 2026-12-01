@@ -36,6 +36,11 @@ local HIT_GROUPS: { [string]: string } = {
 local GROUP_NAMES_DE = { Head = "Kopf", Chest = "Brust", Stomach = "Bauch", Arm = "Arm", Leg = "Bein" }
 
 local function getHitGroup(part: BasePart): string
+	-- Eigene Teile (z. B. Handschuhe am Block-Avatar) können ihre Zone per Attribut angeben
+	local override = part:GetAttribute("HitGroup")
+	if type(override) == "string" and W.HitGroups[override] then
+		return override
+	end
 	local accessory = part.Parent
 	if accessory and accessory:IsA("Accessory") then
 		local t = accessory.AccessoryType
@@ -135,6 +140,9 @@ local function onFire(player: Player, origin: any, direction: any)
 			local distance = (hitPos - origin).Magnitude
 			local falloff = W.RangeModifier ^ (distance / W.RangeUnit)
 			local damage = math.floor(W.Damage * W.HitGroups[group] * falloff)
+			if group == "Head" and W.HeadshotKills then
+				damage = math.max(damage, math.ceil(targetHum.Health)) -- Kopfschuss = sofort tot
+			end
 
 			-- direkt setzen statt TakeDamage, damit Spawn-ForceFields nicht blocken
 			targetHum.Health = math.max(0, targetHum.Health - damage)

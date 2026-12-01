@@ -91,7 +91,7 @@ WeaponController.onShot = function(hitPos: Vector3, result: RaycastResult?)
 	if result then
 		local model = result.Instance:FindFirstAncestorOfClass("Model")
 		local isCharacter = model ~= nil and model:FindFirstChildOfClass("Humanoid") ~= nil
-		Effects.impact(hitPos, result.Normal, isCharacter)
+		Effects.impact(hitPos, result.Normal, isCharacter, (hitPos - workspace.CurrentCamera.CFrame.Position).Unit)
 	end
 	Effects.sound(Config.Sounds.Fire, workspace.CurrentCamera, 0.5)
 end
@@ -99,7 +99,7 @@ end
 -- Schüsse anderer Spieler
 Remotes.Tracer.OnClientEvent:Connect(function(shooter: Player, from: Vector3, to: Vector3, normal: Vector3?, hitCharacter: boolean)
 	Effects.tracer(from, to)
-	Effects.impact(to, normal, hitCharacter)
+	Effects.impact(to, normal, hitCharacter, (to - from).Unit)
 	Effects.soundAt(Config.Sounds.Fire, from, 0.8)
 	local tool = shooter.Character and shooter.Character:FindFirstChild(W.Name)
 	local muzzle = tool and AK47Model.getMuzzle(tool)

@@ -38,6 +38,7 @@ local Config = {
 			Arm = 1,
 			Leg = 0.75,
 		},
+		HeadshotKills = true, -- Kopftreffer tötet immer sofort
 		RangeModifier = 0.98, -- Schaden x 0.98 ...
 		RangeUnit = 45, -- ... pro 45 Studs Distanz
 		Range = 800,
@@ -74,6 +75,14 @@ local Config = {
 		ViewPunchScale = 0.5, -- Kamera zeigt nur die Hälfte des Rückstoßes (Kugeln gehen weiter hoch)
 		RecoilRecovery = 5, -- wie schnell sich der Rückstoß nach dem Loslassen erholt
 		SprayResetRate = 12, -- "Schüsse pro Sekunde", um die das Spraymuster zurückgesetzt wird
+	},
+
+	-- Blut bei Treffern (Spritzer + Flecken an Wand/Boden)
+	Blood = {
+		Enabled = true,
+		Droplets = 10, -- Tropfen pro Treffer
+		SplatLifetime = 12, -- Sekunden, bis Flecken verschwinden
+		MaxSplats = 60,
 	},
 
 	-- Sound-IDs aus dem Creator Store eintragen, z. B. "rbxassetid://123456".

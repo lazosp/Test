@@ -2,7 +2,7 @@
 
 Ein Taktik-Shooter-Prototyp in Luau mit realistischer Bewegung, Spraymustern und einer AK-47.
 Aktuell ist es ein **Übungsmodus**: Du spawnst mit einer AK in der Arena und kannst auf
-Übungspuppen (und andere Spieler) schießen.
+Block-Avatar-Gegner (und andere Spieler) schießen.
 
 ![AK-47 Vorschau](docs/ak47-vorschau.png)
 
@@ -34,7 +34,8 @@ Aktuell ist es ein **Übungsmodus**: Du spawnst mit einer AK in der Arena und ka
   dann nach rechts. Gegensteuern mit der Maus (nach unten ziehen) kann man lernen.
 - Die Kamera zeigt nur die Hälfte des Rückstoßes, die Kugeln gehen weiter hoch
 - Das **dynamische Fadenkreuz** zeigt die echte aktuelle Streuung
-- **Trefferzonen**: Kopf x4 (144 = One-Tap), Bauch x1,25, Brust/Arme x1, Beine x0,75
+- **Trefferzonen**: **Kopftreffer = sofort tot**, Bauch x1,25, Brust/Arme x1, Beine x0,75
+- **Blut** bei jedem Körpertreffer: Sprühnebel, Tropfen und Flecken an Wand & Boden (abschaltbar in `Config.Blood`)
 - Leichter Schadensabfall über die Distanz
 - 30 Schuss + 90 Reserve, 600 Schuss/Minute, 2,45 s Nachladen
 - Der Server prüft jeden Schuss (Feuerrate, Munition, Ursprung) und berechnet den Schaden selbst
@@ -42,7 +43,9 @@ Aktuell ist es ein **Übungsmodus**: Du spawnst mit einer AK in der Arena und ka
 **Optik**
 - AK-47 aus Parts: Holzschaft, Stahlgehäuse, gebogenes Magazin, Kimme & Korn, Mündungsbremse
 - First-Person-Viewmodel mit Händen: Ziehen, Wackeln beim Laufen, Nachziehen bei Mausbewegung,
-  Rückstoß-Ruck, Mündungsfeuer mit Licht, Nachlade-Animation (Magazin raus/rein)
+  federnder Rückstoß, Verschluss fährt bei jedem Schuss zurück, Hülsenauswurf, Mündungsfeuer mit
+  Licht & Rauch, Nachlade-Animation wie bei der echten AK (Magazin rauskippen & fallen lassen,
+  linke Hand holt ein neues, einrasten, bei leerem Magazin Spannhebel ziehen)
 - Leuchtspuren, Einschusslöcher, Funken, Hitmarker, Treffer-Liste ("-144 Kopf")
 - Andere Spieler sehen die AK in deiner Hand, deine Leuchtspuren und dein Mündungsfeuer
 
@@ -57,7 +60,7 @@ src/
 ├── server/                         -> ServerScriptService.Server
 │   ├── Main.server.luau            Startpunkt, Spawnen, Waffe geben
 │   ├── WeaponService.luau          Schüsse prüfen, Trefferzonen, Schaden, Nachladen
-│   ├── TrainingDummies.luau        Übungspuppen (3 stehend, 1 laufend)
+│   ├── TrainingDummies.luau        Block-Avatar-Gegner mit AK (3 stehend, 1 läuft hin & her)
 │   └── ArenaBuilder.luau           Baut Lobby + Arena
 ├── client/                         -> StarterPlayer.StarterPlayerScripts
 │   ├── Main.client.luau            Verbindet alles, läuft jeden Frame
@@ -92,7 +95,7 @@ in Blender: Modellierung, gebackene PBR-Texturen (Farbe, Normal, Rauheit, Metall
 |---|---|
 | `assets/ak47/AK47.fbx` | Waffe: MeshParts `Receiver`, `Barrel`, `Wood`, `Mag` |
 | `assets/ak47/textures/` | Texturen pro MeshPart (`_Color`, `_Normal`, `_Roughness`, `_Metalness`) |
-| `assets/arms/Arms.fbx` | Hände: MeshParts `Gloves`, `Sleeves`, `ArmsRef` (unsichtbarer Ausrichtungspunkt) |
+| `assets/arms/Arms.fbx` | Hände: MeshParts `GloveL`, `GloveR`, `SleeveL`, `SleeveR`, `ArmsRef` (unsichtbarer Ausrichtungspunkt) |
 | `assets/arms/textures/` | Texturen der Hände |
 | `src/shared/AK47MeshData.luau` | Maße & Viewmodel-Position (automatisch erzeugt) |
 | `docs/ak47-render-*.png` | Vorschaubilder |

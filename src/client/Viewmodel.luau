@@ -66,6 +66,112 @@ local lastShot = -1
 local flashParts: { BasePart } = {}
 local smoke: ParticleEmitter? = nil
 
+-- ── Nachlade-Animation (Keyframes, Zeit 0..1 über Config.Weapon.ReloadTime) ──
+-- Ablauf wie bei der echten AK: Waffe kippen, Magazin nach vorne rauskippen und fallen
+-- lassen, linke Hand holt ein neues, vorne einhaken & nach hinten einrasten,
+-- bei leerem Magazin zusätzlich mit links den Spannhebel ziehen.
+local function deg(x: number, y: number, z: number): CFrame
+	return CFrame.Angles(math.rad(x), math.rad(y), math.rad(z))
+end
+local HOLD = CFrame.new(-0.06, 0.03, 0.05) * deg(7, -7, 30)
+local GUN_TACTICAL = {
+	{ 0.00, CFrame.identity },
+	{ 0.12, HOLD },
+	{ 0.40, HOLD * deg(-2, 0, 2) },
+	{ 0.52, HOLD * CFrame.new(0, 0.07, -0.02) * deg(6, 0, -3) }, -- Magazin einrasten: Ruck
+	{ 0.58, HOLD },
+	{ 0.80, CFrame.identity },
+	{ 1.00, CFrame.identity },
+}
+local GUN_EMPTY = {
+	{ 0.00, CFrame.identity },
+	{ 0.12, HOLD },
+	{ 0.40, HOLD * deg(-2, 0, 2) },
+	{ 0.52, HOLD * CFrame.new(0, 0.07, -0.02) * deg(6, 0, -3) },
+	{ 0.60, HOLD },
+	{ 0.68, CFrame.new(0.02, 0.02, 0.03) * deg(3, 8, -18) }, -- zur linken Seite drehen
+	{ 0.75, CFrame.new(0.02, 0.0, 0.08) * deg(5, 8, -20) }, -- Spannhebel ziehen
+	{ 0.80, CFrame.new(0.02, 0.04, -0.03) * deg(1, 8, -18) }, -- loslassen: Verschluss knallt vor
+	{ 0.92, CFrame.identity },
+	{ 1.00, CFrame.identity },
+}
+-- Magazin (dreht um seine vordere Oberkante)
+local MAG = {
+	{ 0.00, CFrame.identity },
+	{ 0.14, CFrame.identity },
+	{ 0.22, deg(18, 0, 0) }, -- nach vorne rausgekippt
+	{ 0.30, CFrame.new(0, -1.2, 0.1) * deg(25, 0, 0) }, -- fällt (hier wird es losgelassen)
+	{ 0.40, CFrame.new(0, -1.4, 0.2) * deg(30, 0, 5) }, -- neues Magazin kommt von unten
+	{ 0.48, deg(18, 0, 0) }, -- vorne eingehakt
+	{ 0.55, CFrame.identity }, -- nach hinten eingerastet
+	{ 1.00, CFrame.identity },
+}
+local MAG_DROP_T, MAG_NEW_T = 0.30, 0.40
+-- Linke Hand (Verschiebung relativ zur Waffe)
+local GRAB_MAG = CFrame.new(0.05, -0.28, 0.75) * deg(0, 0, 10)
+local LEFT_TACTICAL = {
+	{ 0.00, CFrame.identity },
+	{ 0.16, CFrame.identity },
+	{ 0.24, GRAB_MAG },
+	{ 0.32, CFrame.new(0, -1.7, 0.6) * deg(-10, 0, 15) }, -- nach unten aus dem Bild
+	{ 0.40, CFrame.new(0, -1.35, 0.65) * deg(-5, 0, 12) }, -- kommt mit neuem Magazin
+	{ 0.48, GRAB_MAG },
+	{ 0.55, GRAB_MAG * CFrame.new(0, 0.06, -0.03) },
+	{ 0.68, CFrame.identity },
+	{ 1.00, CFrame.identity },
+}
+local CHARGING = CFrame.new(0.32, 0.32, 0.55) * deg(0, 0, -25)
+local LEFT_EMPTY = {
+	{ 0.00, CFrame.identity },
+	{ 0.16, CFrame.identity },
+	{ 0.24, GRAB_MAG },
+	{ 0.32, CFrame.new(0, -1.7, 0.6) * deg(-10, 0, 15) },
+	{ 0.40, CFrame.new(0, -1.35, 0.65) * deg(-5, 0, 12) },
+	{ 0.48, GRAB_MAG },
+	{ 0.55, GRAB_MAG * CFrame.new(0, 0.06, -0.03) },
+	{ 0.66, CHARGING }, -- über die Waffe zum Spannhebel
+	{ 0.75, CHARGING * CFrame.new(0, 0, 0.38) }, -- zurückziehen
+	{ 0.79, CHARGING * CFrame.new(0, 0.12, 0.3) }, -- loslassen
+	{ 0.92, CFrame.identity },
+	{ 1.00, CFrame.identity },
+}
+local BOLT_EMPTY = { { 0.00, 0 }, { 0.69, 0 }, { 0.75, 1 }, { 0.765, 1 }, { 0.785, 0 }, { 1.00, 0 } }
+
+local function ease(u: number): number
+	return u * u * (3 - 2 * u)
+end
+local function sampleCF(keys, t: number): CFrame
+	if t <= keys[1][1] then
+		return keys[1][2]
+	end
+	for i = 1, #keys - 1 do
+		local a, b = keys[i], keys[i + 1]
+		if t <= b[1] then
+			return a[2]:Lerp(b[2], ease((t - a[1]) / (b[1] - a[1])))
+		end
+	end
+	return keys[#keys][2]
+end
+local function sampleNum(keys, t: number): number
+	if t <= keys[1][1] then
+		return keys[1][2]
+	end
+	for i = 1, #keys - 1 do
+		local a, b = keys[i], keys[i + 1]
+		if t <= b[1] then
+			return a[2] + (b[2] - a[2]) * ease((t - a[1]) / (b[1] - a[1]))
+		end
+	end
+	return keys[#keys][2]
+end
+
+local leftArmParts: { BasePart } = {}
+local partBase: { [BasePart]: CFrame } = {} -- Lage relativ zum Griff
+local magPivot = Vector3.zero
+local lastReloadStart = -1
+local reloadEmpty = false
+local magDropped = false
+
 -- Unterarm als Quader zwischen zwei Punkten
 local function limb(parent: Model, name: string, from: Vector3, to: Vector3, thickness: number, color: Color3)
 	local part = Instance.new("Part")
@@ -180,13 +286,27 @@ local function build(): Model
 	end
 
 	table.clear(magParts)
+	table.clear(leftArmParts)
+	table.clear(partBase)
+	local handle = vm.PrimaryPart :: BasePart
+	local magTop, magFront = -math.huge, math.huge
 	for _, part in vm:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.CastShadow = false
+			local base = handle.CFrame:ToObjectSpace(part.CFrame)
 			if part.Name == "Mag" or part:FindFirstAncestor("Mag") then
 				table.insert(magParts, part)
+				partBase[part] = base
+				magTop = math.max(magTop, base.Position.Y + part.Size.Y / 2)
+				magFront = math.min(magFront, base.Position.Z - part.Size.Z / 2)
+			elseif part.Name == "GloveL" or part.Name == "SleeveL" or part.Name == "LeftHand" or part.Name == "LeftForearm" then
+				table.insert(leftArmParts, part)
+				partBase[part] = base
 			end
 		end
+	end
+	if #magParts > 0 then
+		magPivot = Vector3.new(0, magTop, magFront) -- vordere Oberkante: hier kippt das Magazin
 	end
 	return vm
 end
@@ -220,11 +340,6 @@ end
 function Viewmodel.getMuzzlePosition(): Vector3?
 	local muzzle = model and AK47Model.getMuzzle(model)
 	return muzzle and muzzle.WorldPosition
-end
-
-local function smoothBump(t: number): number
-	-- 0 -> 1 -> 0, weich
-	return math.sin(math.clamp(t, 0, 1) * math.pi)
 end
 
 -- weaponState: Zustand aus WeaponController.getState()
@@ -265,18 +380,28 @@ function Viewmodel.update(dt: number, cameraCFrame: CFrame, move, mouseDelta: Ve
 	local e = 1 - (1 - equip) ^ 3
 	local equipCF = CFrame.new(0, -0.9 * (1 - e), 0.3 * (1 - e)) * CFrame.Angles(math.rad(-50) * (1 - e), 0, 0)
 
-	-- Nachladen: Waffe kippen, Magazin raus & wieder rein
-	local reloadCF = CFrame.identity
-	local magVisible = true
+	-- Nachladen (Fortschritt 0..1)
+	local reloadT = -1
 	if weaponState.reloading then
-		local p = (now - weaponState.reloadStart) / W.ReloadTime
-		local a = smoothBump(p)
-		reloadCF = CFrame.new(-0.1 * a, -0.18 * a, 0.1 * a) * CFrame.Angles(math.rad(12) * a, math.rad(-10) * a, math.rad(35) * a)
-		magVisible = p < 0.3 or p > 0.7
+		if weaponState.reloadStart ~= lastReloadStart then
+			lastReloadStart = weaponState.reloadStart
+			reloadEmpty = weaponState.ammo <= 0 -- leer -> zusätzlich Spannhebel ziehen
+			magDropped = false
+			if Config.Sounds.Reload ~= "" then
+				local sound = Instance.new("Sound")
+				sound.SoundId = Config.Sounds.Reload
+				sound.Parent = workspace.CurrentCamera
+				sound:Play()
+				game:GetService("Debris"):AddItem(sound, W.ReloadTime + 1)
+			end
+		end
+		reloadT = math.clamp((now - weaponState.reloadStart) / W.ReloadTime, 0, 1)
 	end
-	for _, part in magParts do
-		part.Transparency = if magVisible then 0 else 1
-	end
+	local reloading = reloadT >= 0
+	local reloadCF = if reloading then sampleCF(if reloadEmpty then GUN_EMPTY else GUN_TACTICAL, reloadT) else CFrame.identity
+	local magCF = if reloading then sampleCF(MAG, reloadT) else CFrame.identity
+	local leftCF = if reloading then sampleCF(if reloadEmpty then LEFT_EMPTY else LEFT_TACTICAL, reloadT) else CFrame.identity
+	local magHidden = reloading and reloadT > MAG_DROP_T and reloadT < MAG_NEW_T
 
 	-- Ducken: Waffe minimal näher
 	local crouchCF = CFrame.new(0.03 * move.crouchAlpha, 0.03 * move.crouchAlpha, 0)
@@ -293,11 +418,64 @@ function Viewmodel.update(dt: number, cameraCFrame: CFrame, move, mouseDelta: Ve
 			* equipCF
 	)
 
-	-- Verschluss: schnell zurück, dann wieder vor (ca. 70 ms)
-	if bolt and vm.PrimaryPart then
+	local handleCF = (vm.PrimaryPart :: BasePart).CFrame
+
+	-- Verschluss: beim Schuss schnell zurück & vor (ca. 70 ms), beim leeren Nachladen gezogen
+	if bolt then
 		local t = (now - lastShot) / 0.07
 		local travel = if t < 0.35 then t / 0.35 elseif t < 1 then 1 - (t - 0.35) / 0.65 else 0
-		bolt.CFrame = vm.PrimaryPart.CFrame * boltBase * CFrame.new(0, 0, BOLT_TRAVEL * travel)
+		if reloading and reloadEmpty then
+			travel = math.max(travel, sampleNum(BOLT_EMPTY, reloadT))
+		end
+		bolt.CFrame = handleCF * boltBase * CFrame.new(0, 0, BOLT_TRAVEL * travel)
+	end
+
+	-- Magazin: kippt um die vordere Oberkante, fällt raus, neues kommt von unten
+	local magOffset = CFrame.new(magPivot) * magCF * CFrame.new(-magPivot)
+	for _, part in magParts do
+		part.CFrame = handleCF * magOffset * partBase[part]
+		part.Transparency = if magHidden then 1 else 0
+	end
+	if reloading and not magDropped and reloadT >= MAG_DROP_T and #magParts > 0 then
+		magDropped = true
+		-- altes Magazin als Physik-Kopie fallen lassen
+		local dropped = Instance.new("Model")
+		dropped.Name = "DroppedMag"
+		local first: BasePart? = nil
+		for _, part in magParts do
+			local copy = part:Clone()
+			copy.Anchored = false
+			copy.CanCollide = false
+			copy.CanQuery = false
+			copy.Transparency = 0
+			copy.Parent = dropped
+			if first then
+				local w = Instance.new("WeldConstraint")
+				w.Part0 = first
+				w.Part1 = copy
+				w.Parent = copy
+			else
+				first = copy
+			end
+		end
+		dropped.Parent = workspace
+		if first then
+			first.AssemblyLinearVelocity = handleCF.UpVector * -6 + handleCF.LookVector * 1.5
+			first.AssemblyAngularVelocity = handleCF.RightVector * 4
+			task.delay(0.12, function()
+				for _, c in dropped:GetChildren() do
+					if c:IsA("BasePart") then
+						c.CanCollide = true
+					end
+				end
+			end)
+		end
+		game:GetService("Debris"):AddItem(dropped, 6)
+	end
+
+	-- Linke Hand (mit Ärmel) bewegt sich mit
+	for _, part in leftArmParts do
+		part.CFrame = handleCF * leftCF * partBase[part]
 	end
 
 	-- Mündungsfeuer: jedes Mal zufällig gedreht & skaliert

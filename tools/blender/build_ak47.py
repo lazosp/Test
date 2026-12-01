@@ -4,7 +4,7 @@ AK-47 + First-Person-Hände für Roblox – komplett prozedural in Blender erzeu
 Erzeugt:
   assets/ak47/AK47.fbx          Waffe (MeshParts: Receiver, Barrel, Wood, Mag)
   assets/ak47/textures/*.png    PBR-Texturen (Color, Normal, Roughness, Metalness)
-  assets/arms/Arms.fbx          Hände/Ärmel (MeshParts: Gloves, Sleeves, ArmsRef)
+  assets/arms/Arms.fbx          Hände/Ärmel (MeshParts: GloveL/R, SleeveL/R, ArmsRef)
   assets/arms/textures/*.png
   src/shared/AK47MeshData.luau  Maße/Offsets für den Roblox-Code
   docs/ak47-render-*.png        Vorschaubilder
@@ -649,11 +649,18 @@ dir_l = (elbow_l - wrist_l).normalized()
 gloves.append(beam("CuffL", wrist_l - dir_l * 0.005, wrist_l + dir_l * 0.060, 0.098, 0.094))  # Stulpe über dem Ärmel
 sleeves.append(beam("SleeveL", wrist_l + dir_l * 0.040, elbow_l + dir_l * 0.30, SLEEVE_W, SLEEVE_H, 0.008))
 
+gloves_r = [o for o in gloves if o.name.endswith("R")]
+gloves_l = [o for o in gloves if o.name.endswith("L")]
+sleeves_r = [o for o in sleeves if o.name.endswith("R")]
+sleeves_l = [o for o in sleeves if o.name.endswith("L")]
 glovemat = mat_glove("Glove")
 fabric = mat_fabric("Fabric")
 arms = {
-    "Gloves": merge("Gloves", gloves, glovemat, 60),
-    "Sleeves": merge("Sleeves", sleeves, fabric, 60),
+    # links & rechts getrennt, damit die linke Hand beim Nachladen animiert werden kann
+    "GloveR": merge("GloveR", gloves_r, glovemat, 60),
+    "GloveL": merge("GloveL", gloves_l, glovemat, 60),
+    "SleeveR": merge("SleeveR", sleeves_r, fabric, 60),
+    "SleeveL": merge("SleeveL", sleeves_l, fabric, 60),
 }
 ref = box("ArmsRef", (0.01, 0.01, 0.01), RECV_CENTER, bevel=0)
 ref.data.materials.append(fabric)

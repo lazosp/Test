@@ -619,14 +619,14 @@ SLEEVE_W, SLEEVE_H = 0.080, 0.075
 
 # --- Rechte Hand am Pistolengriff ------------------------------------
 CG = CT + A_G * 0.045  # Mitte des Griffs
-gloves.append(obox("PalmR", CG + X * 0.0265 - F_G * 0.003, F_G, A_G, (0.052, 0.085, 0.022)))
-gloves.append(obox("FingersR", CG + F_G * 0.032 + A_G * 0.008 - X * 0.002, X, A_G, (0.050, 0.062, 0.022)))
-gloves.append(obox("ThumbR", CT + A_G * 0.012 - X * 0.0245 + F_G * 0.012, F_G, A_G, (0.050, 0.020, 0.018)))
-gloves.append(beam("IndexR", (0.024, -0.012, -0.027), (0.009, 0.023, -0.036), 0.017, 0.017))
+gloves.append(obox("PalmR", CG + X * 0.0325 - F_G * 0.003, F_G, A_G, (0.058, 0.090, 0.034)))
+gloves.append(obox("FingersR", CG + F_G * 0.037 + A_G * 0.008 - X * 0.002, X, A_G, (0.056, 0.066, 0.032)))
+gloves.append(obox("ThumbR", CT + A_G * 0.012 - X * 0.0290 + F_G * 0.012, F_G, A_G, (0.054, 0.026, 0.027)))
+gloves.append(beam("IndexR", (0.027, -0.012, -0.029), (0.011, 0.023, -0.038), 0.024, 0.024))
 wrist_r = CG + X * 0.022 + A_G * 0.040
 elbow_r = CAM_POS + Vector((0.20, 0.0, -0.30))
 dir_r = (elbow_r - wrist_r).normalized()
-gloves.append(beam("CuffR", wrist_r - dir_r * 0.005, wrist_r + dir_r * 0.060, 0.090, 0.086))  # Stulpe über dem Ärmel
+gloves.append(beam("CuffR", wrist_r - dir_r * 0.005, wrist_r + dir_r * 0.060, 0.098, 0.094))  # Stulpe über dem Ärmel
 sleeves.append(beam("SleeveR", wrist_r + dir_r * 0.040, elbow_r + dir_r * 0.25, SLEEVE_W, SLEEVE_H, 0.008))
 
 # --- Linke Hand am Handschutz ----------------------------------------
@@ -634,14 +634,14 @@ HG_C = Vector((0, 0.300, 0.012))  # Mitte des Handschutzes
 N_BL = Vector((-1, 0, -1)).normalized()  # unten links
 T_BL = Vector((1, 0, -1)).normalized()
 # Handfläche an der linken Seite, Daumen oben drauf, Finger greifen unten herum
-gloves.append(obox("PalmL", HG_C + Vector((-0.039, 0, -0.002)), Y, Z, (0.086, 0.068, 0.026)))
-gloves.append(obox("ThumbL", (-0.019, 0.320, 0.047), Y, X, (0.058, 0.024, 0.022)))
-gloves.append(obox("FingersBottomL", (0.0, 0.302, -0.027), X, Y, (0.062, 0.070, 0.020)))
-gloves.append(obox("FingersL", (0.036, 0.302, 0.0), Z, Y, (0.040, 0.070, 0.020)))
-wrist_l = HG_C + Vector((-0.036, -0.030, -0.030))
+gloves.append(obox("PalmL", HG_C + Vector((-0.045, 0, -0.002)), Y, Z, (0.092, 0.076, 0.038)))
+gloves.append(obox("ThumbL", (-0.020, 0.320, 0.052), Y, X, (0.062, 0.032, 0.030)))
+gloves.append(obox("FingersBottomL", (0.0, 0.302, -0.032), X, Y, (0.068, 0.074, 0.030)))
+gloves.append(obox("FingersL", (0.041, 0.302, 0.0), Z, Y, (0.046, 0.074, 0.030)))
+wrist_l = HG_C + Vector((-0.042, -0.032, -0.032))
 elbow_l = CAM_POS + Vector((-0.10, 0.10, -0.42))
 dir_l = (elbow_l - wrist_l).normalized()
-gloves.append(beam("CuffL", wrist_l - dir_l * 0.005, wrist_l + dir_l * 0.060, 0.090, 0.086))  # Stulpe über dem Ärmel
+gloves.append(beam("CuffL", wrist_l - dir_l * 0.005, wrist_l + dir_l * 0.060, 0.098, 0.094))  # Stulpe über dem Ärmel
 sleeves.append(beam("SleeveL", wrist_l + dir_l * 0.040, elbow_l + dir_l * 0.30, SLEEVE_W, SLEEVE_H, 0.008))
 
 glovemat = mat_glove("Glove")

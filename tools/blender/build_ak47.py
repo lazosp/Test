@@ -65,12 +65,19 @@ def add_bevel(ob, width, segments=3, angle=40):
     return ob
 
 
-def box(name, size, center, rot=(0, 0, 0), bevel=0.0012, seg=3):
+def box(name, size, center, rot=(0, 0, 0), bevel=0.0012, seg=3, slant=None):
+    """Quader. slant=(punkt, normale) schneidet eine Ecke schräg ab (z. B. AKM-Gasblock)."""
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
     mat = Matrix.Translation(center) @ Euler([math.radians(a) for a in rot]).to_matrix().to_4x4()
     for v in bm.verts:
         v.co = mat @ Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2]))
+    if slant:
+        co, no = slant
+        res = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:],
+                                     plane_co=co, plane_no=Vector(no).normalized(), clear_outer=True)
+        edges = [e for e in res["geom_cut"] if isinstance(e, bmesh.types.BMEdge)]
+        bmesh.ops.holes_fill(bm, edges=edges)
     ob = mesh_obj(name, bm)
     if bevel:
         add_bevel(ob, bevel, seg)
@@ -281,14 +288,14 @@ class NT:
         return self.mat
 
 
-def mat_steel(name, base=(0.028, 0.028, 0.031), wear=(0.30, 0.30, 0.31), rough=0.42):
+def mat_steel(name, base=(0.022, 0.022, 0.025), wear=(0.20, 0.20, 0.21), rough=0.42):
     m = NT(bpy.data.materials.new(name))
     fine = m.noise(m.obj, 90, 10, 0.6)
     blotch = m.noise(m.obj, 9, 3, 0.5)
     scratch = m.noise(m.mapping(m.obj, (1100, 30, 1100)), 1.0, 2, 0.5)
     scratch = m.ramp(scratch, [(0.70, (0, 0, 0)), (0.73, (1, 1, 1))])
     breakup = m.ramp(m.noise(m.obj, 45, 6, 0.6), [(0.42, (0, 0, 0)), (0.6, (1, 1, 1))])
-    edge = m.edge_mask(0.0012, 18, breakup)
+    edge = m.edge_mask(0.0010, 9, breakup)
     ao = m.ao(0.008)
 
     col = m.mix(m.ramp(blotch, [(0.3, (0, 0, 0)), (0.7, (1, 1, 1))]), base, tuple(c * 1.6 for c in base))
@@ -319,10 +326,10 @@ def mat_wood(name):
     edge = m.edge_mask(0.001, 4, m.ramp(m.noise(m.obj, 30, 5), [(0.5, (0, 0, 0)), (0.65, (1, 1, 1))]))
     ao = m.ao(0.01)
 
-    col = m.ramp(grain, [(0.0, (0.035, 0.007, 0.002)), (0.45, (0.10, 0.020, 0.006)), (1.0, (0.17, 0.038, 0.011))])
+    col = m.ramp(grain, [(0.0, (0.026, 0.005, 0.002)), (0.45, (0.080, 0.015, 0.005)), (1.0, (0.145, 0.030, 0.009))])
     col = m.mix(m.math("MULTIPLY", var, 0.5), col, (0.09, 0.02, 0.007))
     col = m.mix(m.math("MULTIPLY", pores, 0.25), col, (0.07, 0.02, 0.008))
-    col = m.mix(m.math("MULTIPLY", edge, 0.4), col, (0.20, 0.08, 0.035))  # abgegriffener Lack an Kanten
+    col = m.mix(m.math("MULTIPLY", edge, 0.15), col, (0.20, 0.08, 0.035))  # abgegriffener Lack an Kanten
     col = m.mix(m.math("SUBTRACT", 1.0, ao), col, (0.03, 0.012, 0.006))
 
     r = m.math("MULTIPLY_ADD", var, 0.12, 0.26)
@@ -377,12 +384,25 @@ P_ARCH = arch(36, 2.3)
 receiver, barrel, wood, mag, bolt = [], [], [], [], []
 
 # --- Gehäuse ---------------------------------------------------------
-receiver.append(box("Receiver", (0.030, 0.315, 0.052), (0, 0.0075, 0.004), bevel=0.0016))
+_recv = box("Receiver", (0.030, 0.315, 0.052), (0, 0.0075, 0.004), bevel=0)
+# Typische eingeprägte Mulde über dem Magazinschacht (beide Seiten, ~1,2 mm tief)
+CUTTERS = []
+for side in (-1, 1):
+    cutter = box("DimpleCut", (0.004, 0.044, 0.016), (side * (0.015 + 0.002 - 0.0012), 0.072, 0.010), bevel=0.003)
+    cutter.hide_render = True
+    CUTTERS.append(cutter)
+    booly = _recv.modifiers.new("Dimple", "BOOLEAN")
+    booly.operation = "DIFFERENCE"
+    booly.object = cutter
+add_bevel(_recv, 0.0026, 3)  # weiche Kanten wie beim gestanzten Blechgehäuse
+receiver.append(_recv)
 receiver.append(box("FrontTrunnion", (0.032, 0.040, 0.054), (0, 0.185, 0.011), bevel=0.0016))
 # Staubschutzdeckel mit typischer Form (gewölbt, hinten spitz zulaufend)
 cover = [(-0.162, 0.006, 0.012), (-0.158, 0.016, 0.024), (-0.150, 0.026, 0.031),
          (0.110, 0.028, 0.031), (0.118, 0.022, 0.029)]
 receiver.append(loft("DustCover", [((0, y, 0.030 + h / 2), X, Z, w, h) for y, h, w in cover], P_ARCH))
+for y in (-0.112, -0.076, -0.040, -0.004):  # Versteifungsrippen quer über den Deckel
+    receiver.append(loft("CoverRib", [((0, y + dy, 0.030 + 0.0148), X, Z, 0.0322, 0.0296) for dy in (-0.003, 0.003)], P_ARCH))
 receiver.append(cylinder("SpringButton", 0.0042, (0, -0.168, 0.037), (0, -0.160, 0.037)))
 # Visier hinten
 receiver.append(box("RearSightBase", (0.026, 0.050, 0.018), (0, 0.19, 0.046), bevel=0.0025))
@@ -419,7 +439,12 @@ barrel.append(cylinder("BarrelBase", 0.0135, (0, 0.200, 0.020), (0, 0.262, 0.020
 barrel.append(cylinder("Barrel", 0.0105, (0, 0.260, 0.020), (0, 0.624, 0.020)))
 barrel.append(box("Ferrule", (0.050, 0.010, 0.058), (0, 0.209, 0.013), bevel=0.0022))
 barrel.append(cylinder("GasTube", 0.0115, (0, 0.383, 0.063), (0, 0.434, 0.063)))
-barrel.append(box("GasBlock", (0.026, 0.026, 0.052), (0, 0.443, 0.041), bevel=0.004))
+barrel.append(box("GasBlock", (0.026, 0.030, 0.052), (0, 0.443, 0.041), bevel=0.003,
+                  slant=((0, 0.450, 0.060), (0, 1, 1))))  # AKM: 45°-Schräge vorne oben
+receiver.append(box("GasTubeLever", (0.004, 0.014, 0.016), (0.018, 0.209, 0.060), bevel=0.001))
+swivel_front = catmull([(-0.019, 0.443 + 0.008 * math.cos(t), 0.024 + 0.008 * math.sin(t))
+                        for t in [math.pi * 2 * k / 12 for k in range(13)]], 3)
+barrel.append(sweep("SwivelFront", swivel_front, 0.0026, 0.0026, P_ROUND, xdir=(1, 0, 0)))
 barrel.append(cylinder("GasBlockRing", 0.0152, (0, 0.430, 0.020), (0, 0.456, 0.020)))
 barrel.append(box("Retainer", (0.052, 0.012, 0.056), (0, 0.402, 0.013), bevel=0.0022))
 barrel.append(box("RetainerLever", (0.004, 0.022, 0.010), (0.0275, 0.394, 0.013), bevel=0.001))
@@ -436,18 +461,19 @@ barrel.append(cylinder("MuzzleBrake", 0.0125, (0, 0.622, 0.020), (0, 0.672, 0.02
 barrel.append(cylinder("Bore", 0.0052, (0, 0.640, 0.020), (0, 0.6705, 0.020), 16, 0))
 
 # --- Holz -------------------------------------------------------------
-def handguard_width(y):  # Griffmulden
-    return 0.050 - 0.0035 * (0.5 + 0.5 * math.cos(2 * math.pi * (y - 0.25) / 0.04))
+def handguard_width(y):  # AKM: seitliche Wülste vorne für die Hand
+    return 0.045 + 0.007 * math.exp(-((y - 0.335) / 0.032) ** 2) + 0.002 * math.exp(-((y - 0.25) / 0.03) ** 2)
 
 lower = [((0, 0.213, 0.012), X, Z, 0.042, 0.047), ((0, 0.218, 0.012), X, Z, 0.048, 0.053)]
 for i in range(30):
     y = 0.225 + i * (0.385 - 0.225) / 29
-    lower.append(((0, y, 0.012), X, Z, handguard_width(y), 0.055))
+    lower.append(((0, y, 0.012), X, Z, handguard_width(y), 0.052))
 lower += [((0, 0.392, 0.013), X, Z, 0.047, 0.052), ((0, 0.397, 0.013), X, Z, 0.041, 0.046)]
 wood.append(loft("LowerHandguard", lower, P_STOCK))
 
-upper = [(0.213, 0.020, 0.026), (0.220, 0.028, 0.032), (0.300, 0.030, 0.034), (0.378, 0.028, 0.032), (0.386, 0.020, 0.026)]
-wood.append(loft("UpperHandguard", [((0, y, 0.048 + h / 2), X, Z, w, h) for y, h, w in upper], P_ARCH))
+upper = [(0.213, 0.018, 0.024), (0.222, 0.027, 0.031), (0.300, 0.029, 0.033), (0.368, 0.027, 0.031),
+         (0.381, 0.022, 0.027), (0.387, 0.013, 0.019)]
+wood.append(loft("UpperHandguard", [((0, y, 0.048 + h / 2), X, Z, w, h) for y, h, w in upper], arch(36, 2.0)))
 
 GRIP_ANGLE = math.radians(18)
 CT = Vector((0, -0.030, -0.020))  # Oberkante Pistolengriff
@@ -466,10 +492,14 @@ wood.append(loft("Stock", [((0, y, zc), X, Z, w, h) for y, zc, h, w in stock], P
 receiver.append(loft("ButtPlate", [((0, -0.520, -0.0625), X, Z, 0.041, 0.124), ((0, -0.528, -0.0628), X, Z, 0.041, 0.124),
                                     ((0, -0.531, -0.063), X, Z, 0.037, 0.118)], P_STOCK))
 receiver.append(box("TrapDoor", (0.026, 0.003, 0.050), (0, -0.531, -0.058), bevel=0.001))
+swivel_stock = catmull([(0, -0.430 + 0.008 * math.cos(t), -0.108 + 0.008 * math.sin(t))
+                        for t in [math.pi * 2 * k / 12 for k in range(13)]], 3)
+receiver.append(sweep("SwivelStock", swivel_stock, 0.0026, 0.0026, P_ROUND))
+receiver.append(box("SwivelBase", (0.010, 0.016, 0.006), (0, -0.430, -0.100), bevel=0.001))
 
 # --- Magazin (gebogen) -----------------------------------------------
 MAG_TOP = Vector((0, 0.072, -0.010))
-MAG_R = 0.40
+MAG_R = 0.30  # echte AK-Magazine sind stark gebogen
 
 
 def mag_point(phi):
@@ -480,7 +510,7 @@ def mag_dir(phi):  # Tiefenrichtung (vorne/hinten) senkrecht zur Krümmung
     return Vector((0, math.cos(phi), math.sin(phi)))
 
 
-PHI_END = 0.245 / MAG_R
+PHI_END = 0.250 / MAG_R
 steps = 40
 body = [(mag_point(PHI_END * i / steps), X, mag_dir(PHI_END * i / steps), 0.027, 0.064 - 0.004 * i / steps) for i in range(steps + 1)]
 mag.append(loft("MagBody", body, P_SQ))
@@ -555,7 +585,7 @@ def unwrap(ob, margin=0.004):
 
 print("Modelliere AK-47 ...")
 steel = mat_steel("Steel")
-steel_mag = mat_steel("MagSteel", base=(0.035, 0.034, 0.034), wear=(0.26, 0.26, 0.27), rough=0.48)
+steel_mag = mat_steel("MagSteel", base=(0.030, 0.029, 0.029), wear=(0.18, 0.18, 0.19), rough=0.48)
 woodmat = mat_wood("Wood")
 gun = {
     "Receiver": merge("Receiver", receiver, steel),
@@ -565,6 +595,8 @@ gun = {
     "Bolt": merge("Bolt", bolt, steel),
 }
 
+for _c in CUTTERS:  # Hilfsobjekte für die Magazinmulde entfernen
+    bpy.data.objects.remove(_c)
 GRIP_POINT = CT + A_G * 0.030 - F_G * 0.004  # dort "hält" das Roblox-Handle
 MUZZLE_POINT = Vector((0, 0.672, 0.020))
 EJECT_POINT = Vector((0.024, 0.098, 0.034))  # Auswurföffnung rechts
@@ -815,7 +847,7 @@ if RENDER:
     for ob in arms.values():
         ob.hide_render = True
     world((0.05, 0.055, 0.06), (0.015, 0.016, 0.018), 1.0)
-    lights = [area_light("Key", (0.9, 0.3, 0.8), (0, 0.05, 0), 120, 0.8, (1, 0.96, 0.9)),
+    lights = [area_light("Key", (0.9, 0.3, 0.8), (0, 0.05, 0), 70, 0.8, (1, 0.96, 0.9)),
               area_light("Rim", (-0.6, -0.8, 0.5), (0, 0.05, 0), 80, 0.6, (0.85, 0.9, 1)),
               area_light("Fill", (0.6, -0.3, -0.5), (0, 0.05, 0), 25, 1.0)]
     floor_mat = bpy.data.materials.new("Floor")

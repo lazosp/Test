@@ -23,6 +23,7 @@ local CYL = Enum.PartType.Cylinder
 AK47Model.GRIP_POINT = Vector3.new(0, -0.25, 0.08) -- hier hält die rechte Hand
 AK47Model.HANDGUARD_POINT = Vector3.new(0, -0.05, -1.2) -- hier hält die linke Hand
 AK47Model.MUZZLE_POINT = Vector3.new(0, 0.1, -2.62)
+AK47Model.EJECT_POINT = Vector3.new(0.13, 0.16, -0.45) -- Auswurföffnung (rechts)
 
 -- { Name, Größe, Position, Rotation in Grad (X,Y,Z) oder nil, Farbe, Material, Form }
 -- Zylinder liegen in Roblox entlang der X-Achse, daher Rotation (0, 90, 0) für Läufe.
@@ -141,6 +142,12 @@ local function buildFromCustom(custom: Model, anchored: boolean): Model
 			muzzle.Position = MeshData.MuzzleOffset - MeshData.GripOffset
 			muzzle.Parent = newHandle
 		end
+		if MeshData.EjectOffset and not model:FindFirstChild("Eject", true) then
+			local eject = Instance.new("Attachment")
+			eject.Name = "Eject"
+			eject.Position = MeshData.EjectOffset - MeshData.GripOffset
+			eject.Parent = newHandle
+		end
 		handle = newHandle
 	end
 	assert(handle)
@@ -200,6 +207,18 @@ function AK47Model.buildArms(gun: Model): Model?
 	end
 	ref.Transparency = 1
 	return arms
+end
+
+-- Auswurföffnung für Patronenhülsen
+function AK47Model.getEject(container: Instance): Attachment?
+	local eject = container:FindFirstChild("Eject", true)
+	return if eject and eject:IsA("Attachment") then eject else nil
+end
+
+-- Bewegliches Verschluss-Teil (Blender: "Bolt", Part-Modell: "ChargingHandle")
+function AK47Model.getBolt(container: Instance): BasePart?
+	local bolt = container:FindFirstChild("Bolt", true) or container:FindFirstChild("ChargingHandle", true)
+	return if bolt and bolt:IsA("BasePart") then bolt else nil
 end
 
 -- Findet das Mündungs-Attachment (egal wo im Modell / Tool)
@@ -263,6 +282,11 @@ function AK47Model.build(anchored: boolean): Model
 	muzzle.Name = "Muzzle"
 	muzzle.Position = AK47Model.MUZZLE_POINT - AK47Model.GRIP_POINT
 	muzzle.Parent = handle
+
+	local eject = Instance.new("Attachment")
+	eject.Name = "Eject"
+	eject.Position = AK47Model.EJECT_POINT - AK47Model.GRIP_POINT
+	eject.Parent = handle
 
 	model.PrimaryPart = handle
 	return model

@@ -1,7 +1,7 @@
 -- First-Person-Viewmodel: AK-47 mit Händen, die an der Kamera hängt.
 -- Animationen (alles prozedural, keine Assets nötig):
 --   Ziehen beim Spawnen, Wackeln beim Laufen, Nachziehen bei Mausbewegung,
---   Rückstoß-Ruck, Mündungsfeuer und Nachlade-Animation.
+--   federnder Rückstoß, Verschluss fährt zurück, Mündungsfeuer mit Rauch, Nachladen.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -37,8 +37,34 @@ local flashUntil = 0
 local sway = Vector2.zero
 local bobTime = 0
 local bobAmount = 0
-local kick = 0
 local equipStart = 0
+
+-- Feder für den Rückstoß: schlägt beim Schuss aus und schwingt gedämpft zurück
+local function newSpring(stiffness: number, damping: number)
+	return { x = Vector3.zero, v = Vector3.zero, k = stiffness, d = damping }
+end
+local function stepSpring(spring, dt: number)
+	local steps = math.max(1, math.ceil(dt / (1 / 240)))
+	local h = dt / steps
+	for _ = 1, steps do
+		local a = -spring.k * spring.x - spring.d * spring.v
+		spring.v += a * h
+		spring.x += spring.v * h
+	end
+	return spring.x
+end
+local recoilPos = newSpring(260, 22) -- Verschiebung (Studs)
+local recoilRot = newSpring(220, 18) -- Drehung (Radiant: Nicken, Gieren, Rollen)
+
+-- Verschluss
+local BOLT_TRAVEL = 0.38 -- Studs (~11 cm wie beim Original)
+local bolt: BasePart? = nil
+local boltBase = CFrame.identity
+local lastShot = -1
+
+-- Mündungsfeuer: mehrere Neon-Zacken (Stern) + Licht + Rauch
+local flashParts: { BasePart } = {}
+local smoke: ParticleEmitter? = nil
 
 -- Unterarm als Quader zwischen zwei Punkten
 local function limb(parent: Model, name: string, from: Vector3, to: Vector3, thickness: number, color: Color3)
@@ -89,30 +115,69 @@ local function build(): Model
 	end
 	offset = if AK47Model.usesMeshModel() then MESH_OFFSET else BASE_OFFSET
 
-	-- Mündungsfeuer
-	local f = Instance.new("Part")
-	f.Name = "Flash"
-	f.Size = Vector3.new(0.3, 0.3, 0.55)
+	-- Mündungsfeuer: Kern + drei Zacken im Stern, alle unsichtbar bis zum Schuss
 	local muzzleAttachment = AK47Model.getMuzzle(vm)
 	local muzzlePoint = if muzzleAttachment then muzzleAttachment.WorldPosition else AK47Model.MUZZLE_POINT
-	f.CFrame = CFrame.new(muzzlePoint + Vector3.new(0, 0, -0.25))
-	f.Color = Color3.fromRGB(255, 190, 90)
-	f.Material = Enum.Material.Neon
-	f.Transparency = 1
-	f.Anchored = true
-	f.CanCollide = false
-	f.CanQuery = false
-	f.CanTouch = false
-	f.CastShadow = false
-	f.Parent = vm
+	table.clear(flashParts)
+	local function flashPart(name: string, size: Vector3, cf: CFrame, color: Color3): Part
+		local f = Instance.new("Part")
+		f.Name = name
+		f.Size = size
+		f.CFrame = cf
+		f.Color = color
+		f.Material = Enum.Material.Neon
+		f.Transparency = 1
+		f.Anchored = true
+		f.CanCollide = false
+		f.CanQuery = false
+		f.CanTouch = false
+		f.CastShadow = false
+		f.Parent = vm
+		table.insert(flashParts, f)
+		return f
+	end
+	local core = flashPart("Flash", Vector3.new(0.22, 0.22, 0.45), CFrame.new(muzzlePoint + Vector3.new(0, 0, -0.2)), Color3.fromRGB(255, 230, 160))
+	for i = 0, 2 do
+		flashPart(
+			"FlashProng",
+			Vector3.new(0.05, 0.55, 0.05),
+			CFrame.new(muzzlePoint + Vector3.new(0, 0, -0.12)) * CFrame.Angles(0, 0, math.rad(60 * i)),
+			Color3.fromRGB(255, 170, 70)
+		)
+	end
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 180, 90)
-	light.Brightness = 4
-	light.Range = 12
+	light.Brightness = 5
+	light.Range = 14
 	light.Enabled = false
-	light.Parent = f
-	flash = f
+	light.Parent = core
+	flash = core
 	flashLight = light
+
+	-- Rauch an der Mündung
+	if muzzleAttachment then
+		local emitter = Instance.new("ParticleEmitter")
+		emitter.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		emitter.Enabled = false
+		emitter.Lifetime = NumberRange.new(0.5, 0.9)
+		emitter.Speed = NumberRange.new(1, 2.5)
+		emitter.SpreadAngle = Vector2.new(15, 15)
+		emitter.EmissionDirection = Enum.NormalId.Front
+		emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 0.9) })
+		emitter.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.75), NumberSequenceKeypoint.new(1, 1) })
+		emitter.Color = ColorSequence.new(Color3.fromRGB(190, 190, 190))
+		emitter.RotSpeed = NumberRange.new(-40, 40)
+		emitter.Rotation = NumberRange.new(0, 360)
+		emitter.LightInfluence = 1
+		emitter.Parent = muzzleAttachment
+		smoke = emitter
+	end
+
+	-- Verschluss merken (Position relativ zum Griff)
+	bolt = AK47Model.getBolt(vm)
+	if bolt and vm.PrimaryPart then
+		boltBase = vm.PrimaryPart.CFrame:ToObjectSpace(bolt.CFrame)
+	end
 
 	table.clear(magParts)
 	for _, part in vm:GetDescendants() do
@@ -131,12 +196,25 @@ function Viewmodel.onSpawn()
 		model = build()
 	end
 	equipStart = os.clock()
-	kick = 0
+	recoilPos.x, recoilPos.v = Vector3.zero, Vector3.zero
+	recoilRot.x, recoilRot.v = Vector3.zero, Vector3.zero
 end
 
 function Viewmodel.onShot()
-	kick = math.min(kick + 1, 1.6)
-	flashUntil = os.clock() + 0.04
+	-- Federstoß: nach hinten & leicht hoch, zufälliges Gieren/Rollen
+	recoilPos.v += Vector3.new(random:NextNumber(-0.4, 0.4), random:NextNumber(0.6, 1.0), random:NextNumber(2.6, 3.2))
+	recoilRot.v += Vector3.new(random:NextNumber(1.6, 2.1), random:NextNumber(-0.5, 0.5), random:NextNumber(-1.2, 1.2))
+	flashUntil = os.clock() + 0.045
+	lastShot = os.clock()
+	if smoke then
+		smoke:Emit(2)
+	end
+end
+
+-- Position & Ausrichtung der Auswurföffnung (für Patronenhülsen)
+function Viewmodel.getEjectCFrame(): CFrame?
+	local eject = model and AK47Model.getEject(model)
+	return eject and eject.WorldCFrame
 end
 
 function Viewmodel.getMuzzlePosition(): Vector3?
@@ -176,9 +254,11 @@ function Viewmodel.update(dt: number, cameraCFrame: CFrame, move, mouseDelta: Ve
 	local bob = CFrame.new(math.sin(bobTime) * 0.035 * bobAmount, -math.abs(math.cos(bobTime)) * 0.03 * bobAmount, 0)
 	local airOffset = if move.grounded then CFrame.identity else CFrame.new(0, -0.04, 0) * CFrame.Angles(math.rad(-3), 0, 0)
 
-	-- Rückstoß-Ruck
-	kick *= math.exp(-dt * 16)
-	local kickCF = CFrame.new(0, 0, 0.09 * kick) * CFrame.Angles(math.rad(2.2) * kick, 0, 0)
+	-- Rückstoß (Federn)
+	local rp = stepSpring(recoilPos, dt)
+	local rr = stepSpring(recoilRot, dt)
+	-- (pro Schuss ca. 0,1 Studs nach hinten und ~4,5° nach oben)
+	local kickCF = CFrame.new(rp.X, rp.Y, rp.Z) * CFrame.Angles(rr.X, rr.Y, rr.Z)
 
 	-- Ziehen nach dem Spawnen
 	local equip = math.clamp((now - equipStart) / W.EquipTime, 0, 1)
@@ -213,13 +293,23 @@ function Viewmodel.update(dt: number, cameraCFrame: CFrame, move, mouseDelta: Ve
 			* equipCF
 	)
 
-	-- Mündungsfeuer
+	-- Verschluss: schnell zurück, dann wieder vor (ca. 70 ms)
+	if bolt and vm.PrimaryPart then
+		local t = (now - lastShot) / 0.07
+		local travel = if t < 0.35 then t / 0.35 elseif t < 1 then 1 - (t - 0.35) / 0.65 else 0
+		bolt.CFrame = vm.PrimaryPart.CFrame * boltBase * CFrame.new(0, 0, BOLT_TRAVEL * travel)
+	end
+
+	-- Mündungsfeuer: jedes Mal zufällig gedreht & skaliert
 	local showFlash = now < flashUntil
-	if flash and flashLight then
-		flash.Transparency = if showFlash then 0.15 else 1
+	if flashLight then
 		flashLight.Enabled = showFlash
+	end
+	local spin = CFrame.Angles(0, 0, random:NextNumber(0, math.pi))
+	for _, part in flashParts do
+		part.Transparency = if showFlash then random:NextNumber(0.05, 0.35) else 1
 		if showFlash then
-			flash.CFrame *= CFrame.Angles(0, 0, random:NextNumber(0, math.pi))
+			part.CFrame *= spin
 		end
 	end
 end

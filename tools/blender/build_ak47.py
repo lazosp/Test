@@ -374,7 +374,7 @@ P_ROUND = superellipse(32, 2.4)
 P_SQ = superellipse(32, 6.0)
 P_ARCH = arch(36, 2.3)
 
-receiver, barrel, wood, mag = [], [], [], []
+receiver, barrel, wood, mag, bolt = [], [], [], [], []
 
 # --- Gehäuse ---------------------------------------------------------
 receiver.append(box("Receiver", (0.030, 0.315, 0.052), (0, 0.0075, 0.004), bevel=0.0016))
@@ -393,8 +393,11 @@ receiver.append(box("RearSightNotch", (0.017, 0.005, 0.007), (0, 0.166, 0.060), 
 receiver.append(box("Selector", (0.003, 0.170, 0.010), (0.0165, 0.035, 0.020), bevel=0.0008, seg=2))
 receiver.append(box("SelectorTab", (0.004, 0.022, 0.016), (0.017, 0.112, 0.016), bevel=0.001))
 receiver.append(box("SelectorLever", (0.004, 0.012, 0.022), (0.017, -0.046, 0.011), bevel=0.001))
-receiver.append(cylinder("ChargingStem", 0.0035, (0.015, 0.135, 0.037), (0.032, 0.135, 0.037)))
-receiver.append(cylinder("ChargingKnob", 0.0068, (0.030, 0.135, 0.037), (0.041, 0.135, 0.037), bevel=0.002))
+# Verschluss (eigenes Mesh "Bolt", fährt beim Schießen zurück)
+bolt.append(cylinder("ChargingStem", 0.0035, (0.015, 0.135, 0.037), (0.032, 0.135, 0.037)))
+bolt.append(cylinder("ChargingKnob", 0.0068, (0.030, 0.135, 0.037), (0.041, 0.135, 0.037), bevel=0.002))
+bolt.append(box("BoltCarrier", (0.004, 0.065, 0.012), (0.0150, 0.100, 0.031), bevel=0.0008, seg=2))
+receiver.append(box("EjectionPort", (0.0012, 0.070, 0.016), (0.0152, 0.098, 0.031), bevel=0))  # dunkle Öffnung
 # Nieten
 for side in (-1, 1):
     for y, z in [(0.085, -0.012), (0.100, -0.012), (0.045, -0.012), (0.060, -0.012),
@@ -559,10 +562,12 @@ gun = {
     "Barrel": merge("Barrel", barrel, steel),
     "Wood": merge("Wood", wood, woodmat, 50),
     "Mag": merge("Mag", mag, steel_mag),
+    "Bolt": merge("Bolt", bolt, steel),
 }
 
 GRIP_POINT = CT + A_G * 0.030 - F_G * 0.004  # dort "hält" das Roblox-Handle
 MUZZLE_POINT = Vector((0, 0.672, 0.020))
+EJECT_POINT = Vector((0.024, 0.098, 0.034))  # Auswurföffnung rechts
 
 
 def bbox_center(ob):
@@ -925,6 +930,7 @@ return {{
 	ReceiverSize = {v3(recv_size_rbx)},
 	GripOffset = {v3(to_rbx_studs(GRIP_POINT - recv_center))},
 	MuzzleOffset = {v3(to_rbx_studs(MUZZLE_POINT - recv_center))},
+	EjectOffset = {v3(to_rbx_studs(EJECT_POINT - recv_center))},
 	ArmsRefSize = {v3(Vector((0.01, 0.01, 0.01)) / STUD)},
 	-- Viewmodel: Griff relativ zur Kamera (Studs) und Drehung (Grad)
 	ViewmodelOffset = {v3(VM_OFFSET)},

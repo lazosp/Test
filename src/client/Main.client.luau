@@ -62,8 +62,22 @@ if player.Character then
 end
 
 -- Eigener Schuss: Leuchtspur aus dem Viewmodel-Lauf + Einschlag
+local shellRandom = Random.new()
+
+-- Hülse nach rechts oben auswerfen (cf = Auswurföffnung, Waffe zeigt entlang LookVector)
+local function ejectShell(cf: CFrame, inheritVelocity: Vector3)
+	local velocity = cf.RightVector * shellRandom:NextNumber(7, 10)
+		+ cf.UpVector * shellRandom:NextNumber(3, 5)
+		- cf.LookVector * shellRandom:NextNumber(0.5, 2)
+	Effects.shell(cf.Position, velocity + inheritVelocity)
+end
+
 WeaponController.onShot = function(hitPos: Vector3, result: RaycastResult?)
 	Viewmodel.onShot()
+	local ejectCF = Viewmodel.getEjectCFrame()
+	if ejectCF then
+		ejectShell(ejectCF, if rootPart then rootPart.AssemblyLinearVelocity else Vector3.zero)
+	end
 	local from = Viewmodel.getMuzzlePosition() or workspace.CurrentCamera.CFrame.Position
 	Effects.tracer(from, hitPos)
 	if result then
@@ -83,6 +97,10 @@ Remotes.Tracer.OnClientEvent:Connect(function(shooter: Player, from: Vector3, to
 	local muzzle = tool and AK47Model.getMuzzle(tool)
 	if muzzle then
 		Effects.worldFlash(muzzle)
+	end
+	local eject = tool and AK47Model.getEject(tool)
+	if eject then
+		ejectShell(eject.WorldCFrame, Vector3.zero)
 	end
 end)
 

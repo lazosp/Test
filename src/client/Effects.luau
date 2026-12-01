@@ -80,6 +80,33 @@ function Effects.impact(position: Vector3, normal: Vector3?, hitCharacter: boole
 	end
 end
 
+-- Leere Patronenhülse (7,62×39, Messing) fliegt aus der Auswurföffnung
+local BRASS = Color3.fromRGB(196, 150, 62)
+function Effects.shell(position: Vector3, velocity: Vector3)
+	local shell = Instance.new("Part")
+	shell.Name = "Shell"
+	shell.Shape = Enum.PartType.Cylinder
+	shell.Size = Vector3.new(0.14, 0.045, 0.045)
+	shell.CFrame = CFrame.new(position) * CFrame.Angles(0, math.random() * math.pi * 2, 0)
+	shell.Color = BRASS
+	shell.Material = Enum.Material.Metal
+	shell.Reflectance = 0.15
+	shell.CanQuery = false
+	shell.CanTouch = false
+	shell.CanCollide = false -- erst kurz später, damit sie nicht am eigenen Körper hängen bleibt
+	shell.CastShadow = false
+	shell.Massless = false
+	shell.Parent = folder
+	shell.AssemblyLinearVelocity = velocity
+	shell.AssemblyAngularVelocity = Vector3.new(math.random(-25, 25), math.random(-25, 25), math.random(-40, 40))
+	task.delay(0.15, function()
+		if shell.Parent then
+			shell.CanCollide = true
+		end
+	end)
+	Debris:AddItem(shell, 3)
+end
+
 -- Mündungsfeuer an der Waffe eines anderen Spielers
 function Effects.worldFlash(muzzle: Attachment)
 	local light = Instance.new("PointLight")

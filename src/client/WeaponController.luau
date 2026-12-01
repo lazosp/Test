@@ -38,6 +38,7 @@ local state = {
 	inaccuracy = 0,
 	equipTime = 0,
 	kick = 0, -- kurzer visueller Kamera-Ruck
+	shake = Vector2.zero, -- zufälliges Kamera-Zittern pro Schuss
 }
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
@@ -70,6 +71,7 @@ function WeaponController.reset()
 	state.recoil = Vector2.zero
 	state.fireInaccuracy = 0
 	state.kick = 0
+	state.shake = Vector2.zero
 	state.equipTime = os.clock()
 	triggerHeld = false
 end
@@ -115,6 +117,7 @@ local function fire(eye: Vector3, camera, char: Model)
 	state.spray += 1
 	state.fireInaccuracy = math.min(state.fireInaccuracy + I.PerShot, I.FireMax)
 	state.kick = 1
+	state.shake += Vector2.new(rng:NextNumber(-0.15, 0.25), rng:NextNumber(-0.35, 0.35))
 
 	state.ammo -= 1
 	state.lastShot = os.clock()
@@ -127,6 +130,7 @@ function WeaponController.update(dt: number, move, eye: Vector3, camera, char: M
 	-- Erholung
 	state.fireInaccuracy *= math.exp(-dt / I.RecoveryTime)
 	state.kick *= math.exp(-dt * 18)
+	state.shake *= math.exp(-dt * 22)
 	if now - state.lastShot > W.FireInterval * 1.6 then
 		state.recoil *= math.exp(-dt * W.RecoilRecovery)
 		state.spray = math.max(0, state.spray - dt * W.SprayResetRate)
@@ -151,7 +155,7 @@ end
 
 -- Was die Kamera vom Rückstoß zeigt (Grad: hoch, rechts)
 function WeaponController.getViewPunch(): Vector2
-	return state.recoil * W.ViewPunchScale + Vector2.new(state.kick * 0.35, 0)
+	return state.recoil * W.ViewPunchScale + Vector2.new(state.kick * 0.6, 0) + state.shake
 end
 
 function WeaponController.getState()

@@ -33,7 +33,7 @@ TEX = 512 if QUICK else 1024
 STUD = 0.28  # 1 Stud = 0,28 m
 # Position des Griffs relativ zur Kamera im Spiel (Studs) + Drehung (Grad: Gieren, Rollen).
 # Wird auch in AK47MeshData.luau geschrieben, damit Spiel und Vorschau übereinstimmen.
-_vm = [float(v) for v in os.environ.get("VM", "0.5,-0.5,-0.8,3,-3").split(",")]
+_vm = [float(v) for v in os.environ.get("VM", "0.42,-0.46,-0.55,4,-3").split(",")]
 VM_OFFSET, VM_YAW, VM_ROLL = Vector(_vm[:3]), _vm[3], _vm[4]
 TRI_LIMIT = 19000  # Roblox-Limit pro MeshPart ist 20k Dreiecke
 
@@ -340,7 +340,7 @@ def mat_glove(name):
     var = m.noise(m.obj, 40, 6)
     edge = m.edge_mask(0.003, 6, None)
     ao = m.ao(0.012)
-    col = m.mix(var, (0.022, 0.021, 0.020), (0.042, 0.040, 0.037))
+    col = m.mix(var, (0.055, 0.056, 0.060), (0.090, 0.090, 0.095))
     col = m.mix(m.math("MULTIPLY", edge, 0.6), col, (0.11, 0.10, 0.095))  # abgenutzte Knöchel
     col = m.mix(m.math("SUBTRACT", 1.0, ao), col, (0.01, 0.01, 0.01))
     r = m.math("MULTIPLY_ADD", var, 0.15, 0.55)
@@ -358,7 +358,7 @@ def mat_fabric(name):
     weave = m.math("MULTIPLY", weave_a.outputs["Fac"], weave_b.outputs["Fac"])
     var = m.noise(m.obj, 25, 6)
     ao = m.ao(0.02)
-    col = m.mix(var, (0.085, 0.105, 0.145), (0.14, 0.165, 0.215))
+    col = m.mix(var, (0.10, 0.12, 0.17), (0.16, 0.19, 0.26))
     col = m.mix(m.math("MULTIPLY", weave, 0.3), col, (0.05, 0.06, 0.085))
     col = m.mix(m.math("SUBTRACT", 1.0, ao), col, (0.02, 0.025, 0.035))
     return m.finish(col, m.math("MULTIPLY_ADD", var, 0.1, 0.82), 0.0, weave, 0.3)
@@ -575,142 +575,80 @@ def bbox_center(ob):
 RECV_CENTER, RECV_SIZE = bbox_center(gun["Receiver"])
 
 # ════════════════════════════════════════════════════════════════════
-# Hände (aus Kugelketten -> Voxel-Remesh = organische Form)
+# Hände im Roblox-Stil: eckige Blöcke wie beim Avatar, mit Handschuhen & Ärmeln
 # ════════════════════════════════════════════════════════════════════
 
-def ellipse_r(theta, a, b):
-    return a * b / math.sqrt((b * math.cos(theta)) ** 2 + (a * math.sin(theta)) ** 2)
-
-
-def grip_pt(deg, s, extra):
-    t = math.radians(deg)
-    r = ellipse_r(t, 0.0155, 0.021) + extra
-    return CT + A_G * s + (X * math.cos(t) + F_G * math.sin(t)) * r
-
-
-HG_Z = 0.012
-
-
-def hg_pt(deg, y, extra):
-    t = math.radians(deg)
-    r = ellipse_r(t, 0.025, 0.0275) + extra
-    return Vector((math.cos(t) * r, y, HG_Z + math.sin(t) * r))
-
-
-class Blobs:
-    def __init__(self):
-        self.bm = bmesh.new()
-
-    def sphere(self, p, r):
-        bmesh.ops.create_uvsphere(self.bm, u_segments=12, v_segments=8, radius=r, matrix=Matrix.Translation(p))
-
-    def chain(self, pts, r0, r1, spacing=0.0015):
-        pts = [Vector(p) for p in pts]
-        total = sum((b - a).length for a, b in zip(pts, pts[1:]))
-        dist = 0.0
-        for a, b in zip(pts, pts[1:]):
-            seg = (b - a).length
-            n = max(1, int(seg / spacing))
-            for k in range(n):
-                t = (dist + seg * k / n) / total
-                self.sphere(a.lerp(b, k / n), r0 + (r1 - r0) * t)
-            dist += seg
-        self.sphere(pts[-1], r1)
-
-    def finger(self, fn, a0, a1, fixed, r, step=3):
-        pts = [fn(a, fixed, r + 0.0008) for a in range(int(a0), int(a1) + 1, step)]
-        self.sphere(pts[0], r * 1.12)  # Knöchel
-        self.chain(pts, r, r * 0.82)
-
-
-def glove_mesh(name, blobs):
-    ob = mesh_obj(name, blobs.bm)
-    rm = ob.modifiers.new("Remesh", "REMESH")
-    rm.mode = "VOXEL"
-    rm.voxel_size = 0.0011 if not QUICK else 0.0018
-    sm = ob.modifiers.new("Smooth", "CORRECTIVE_SMOOTH")
-    sm.factor = 0.6
-    sm.iterations = 6
-    sm.smooth_type = "LENGTH_WEIGHTED"
+def obox(name, center, xdir, ydir, size, bevel=0.004):
+    """Quader mit beliebiger Ausrichtung: Breite entlang xdir, Länge entlang ydir."""
+    x = Vector(xdir).normalized()
+    y = Vector(ydir)
+    y = (y - x * y.dot(x)).normalized()
+    z = x.cross(y)
+    mat = Matrix((x, y, z)).transposed().to_4x4()
+    mat.translation = Vector(center)
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    for v in bm.verts:
+        v.co = mat @ Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2]))
+    ob = mesh_obj(name, bm)
+    if bevel:
+        add_bevel(ob, bevel, 3)
     return ob
 
 
-print("Modelliere Hände ...")
-# Rechte Hand am Pistolengriff
-R = Blobs()
-for deg in (250, 275, 300, 325, 350):
-    for s in (0.004, 0.022, 0.040, 0.058, 0.074, 0.088):
-        R.sphere(grip_pt(deg, s, 0.0125), 0.0135)
-for deg, s in [(228, 0.0), (238, 0.012), (232, 0.024)]:  # Daumenballen
-    R.sphere(grip_pt(deg, s, 0.012), 0.0145)
-R.finger(grip_pt, -40, 178, 0.022, 0.0094)  # Mittelfinger
-R.finger(grip_pt, -36, 172, 0.042, 0.0090)  # Ringfinger
-R.finger(grip_pt, -32, 158, 0.061, 0.0080)  # kleiner Finger
-index = catmull([grip_pt(-20, 0.002, 0.0095), (0.022, -0.004, -0.027), (0.016, 0.016, -0.032), (0.006, 0.025, -0.038), (0.002, 0.027, -0.043)], 8)
-R.sphere(index[0], 0.0104)
-R.chain(index, 0.0091, 0.0076)
-thumb = catmull([grip_pt(245, 0.008, 0.012), grip_pt(212, -0.006, 0.011), (-0.026, -0.008, -0.010), (-0.026, 0.012, -0.004)], 8)
-R.chain(thumb, 0.0115, 0.0088)
-wrist_r = grip_pt(300, 0.098, 0.017)
-elbow_r = GRIP_POINT + Vector((0.13, -0.27, -0.36))
+def beam(name, a, b, w, h, bevel=0.004):
+    """Eckiger Balken von a nach b (Unterarm, Finger)."""
+    a, b = Vector(a), Vector(b)
+    d = (b - a).normalized()
+    side = d.cross(Z)
+    if side.length < 1e-4:
+        side = X.copy()
+    return obox(name, (a + b) / 2, side, d, (w, (b - a).length, h), bevel)
+
+
+# Kameraposition im Spiel (aus dem Viewmodel-Offset), damit der linke Unterarm
+# wie bei klassischen Shootern groß unten links durchs Bild läuft.
+_rot = Matrix.Rotation(math.radians(VM_YAW), 3, "Y") @ Matrix.Rotation(math.radians(VM_ROLL), 3, "Z")
+_grip_rbx = Vector((GRIP_POINT.x, GRIP_POINT.z, -GRIP_POINT.y))
+_cam_rbx = _grip_rbx - _rot.inverted() @ (VM_OFFSET * STUD)
+CAM_POS = Vector((_cam_rbx.x, -_cam_rbx.z, _cam_rbx.y))
+
+print("Modelliere Hände (Roblox-Stil) ...")
+gloves, sleeves = [], []
+SLEEVE_W, SLEEVE_H = 0.080, 0.075
+
+# --- Rechte Hand am Pistolengriff ------------------------------------
+CG = CT + A_G * 0.045  # Mitte des Griffs
+gloves.append(obox("PalmR", CG + X * 0.0265 - F_G * 0.003, F_G, A_G, (0.052, 0.085, 0.022)))
+gloves.append(obox("FingersR", CG + F_G * 0.032 + A_G * 0.008 - X * 0.002, X, A_G, (0.050, 0.062, 0.022)))
+gloves.append(obox("ThumbR", CT + A_G * 0.012 - X * 0.0245 + F_G * 0.012, F_G, A_G, (0.050, 0.020, 0.018)))
+gloves.append(beam("IndexR", (0.024, -0.012, -0.027), (0.009, 0.023, -0.036), 0.017, 0.017))
+wrist_r = CG + X * 0.022 + A_G * 0.040
+elbow_r = CAM_POS + Vector((0.20, 0.0, -0.30))
 dir_r = (elbow_r - wrist_r).normalized()
-R.chain([grip_pt(300, 0.080, 0.014), wrist_r, wrist_r + dir_r * 0.045], 0.019, 0.0235)
+gloves.append(beam("CuffR", wrist_r - dir_r * 0.005, wrist_r + dir_r * 0.060, 0.090, 0.086))  # Stulpe über dem Ärmel
+sleeves.append(beam("SleeveR", wrist_r + dir_r * 0.040, elbow_r + dir_r * 0.25, SLEEVE_W, SLEEVE_H, 0.008))
 
-# Linke Hand am Handschutz
-L = Blobs()
-for deg in (185, 205, 225, 245):
-    for y in (0.255, 0.272, 0.289, 0.306, 0.322, 0.336):
-        L.sphere(hg_pt(deg, y, 0.0125), 0.0135)
-L.finger(hg_pt, 252, 392, 0.336, 0.0091)  # Zeigefinger
-L.finger(hg_pt, 248, 394, 0.315, 0.0095)  # Mittelfinger
-L.finger(hg_pt, 248, 388, 0.294, 0.0090)  # Ringfinger
-L.finger(hg_pt, 250, 372, 0.275, 0.0080)  # kleiner Finger
-thumb_l = catmull([hg_pt(205, 0.262, 0.012), hg_pt(182, 0.288, 0.010), hg_pt(166, 0.318, 0.0095), hg_pt(160, 0.334, 0.0092)], 8)
-L.chain(thumb_l, 0.0115, 0.0088)
-wrist_l = hg_pt(222, 0.232, 0.016)
-elbow_l = Vector((-0.17, 0.02, -0.30))
+# --- Linke Hand am Handschutz ----------------------------------------
+HG_C = Vector((0, 0.300, 0.012))  # Mitte des Handschutzes
+N_BL = Vector((-1, 0, -1)).normalized()  # unten links
+T_BL = Vector((1, 0, -1)).normalized()
+# Handfläche an der linken Seite, Daumen oben drauf, Finger greifen unten herum
+gloves.append(obox("PalmL", HG_C + Vector((-0.039, 0, -0.002)), Y, Z, (0.086, 0.068, 0.026)))
+gloves.append(obox("ThumbL", (-0.019, 0.320, 0.047), Y, X, (0.058, 0.024, 0.022)))
+gloves.append(obox("FingersBottomL", (0.0, 0.302, -0.027), X, Y, (0.062, 0.070, 0.020)))
+gloves.append(obox("FingersL", (0.036, 0.302, 0.0), Z, Y, (0.040, 0.070, 0.020)))
+wrist_l = HG_C + Vector((-0.036, -0.030, -0.030))
+elbow_l = CAM_POS + Vector((-0.10, 0.10, -0.42))
 dir_l = (elbow_l - wrist_l).normalized()
-L.chain([hg_pt(222, 0.252, 0.014), wrist_l, wrist_l + dir_l * 0.045], 0.019, 0.0235)
-
-glove_r = glove_mesh("GloveR", R)
-glove_l = glove_mesh("GloveL", L)
-
-
-def sleeve(name, wrist, direction, elbow):
-    start = wrist + direction * 0.032
-    end = elbow + direction * 0.10
-    length = (end - start).length
-    side = direction.cross(Z).normalized()
-    up = side.cross(direction).normalized()
-    secs = []
-    n = 34
-    for i in range(n + 1):
-        t = i / n
-        r = 0.031 + 0.020 * t ** 0.7
-        if i <= 2:
-            r += 0.004  # Bündchen
-        secs.append((start + direction * length * t, side, up, r * 2, r * 2.1))
-    ob = loft(name, secs, superellipse(40, 2.0))
-    sub = ob.modifiers.new("Sub", "SUBSURF")
-    sub.levels = 1
-    tex = bpy.data.textures.new(name + "Wrinkles", "CLOUDS")
-    tex.noise_scale = 0.025
-    tex.noise_depth = 2
-    disp = ob.modifiers.new("Wrinkles", "DISPLACE")
-    disp.texture = tex
-    disp.texture_coords = "GLOBAL"
-    disp.strength = 0.0055
-    return ob
-
-
-sleeve_r = sleeve("SleeveR", wrist_r, dir_r, elbow_r)
-sleeve_l = sleeve("SleeveL", wrist_l, dir_l, elbow_l)
+gloves.append(beam("CuffL", wrist_l - dir_l * 0.005, wrist_l + dir_l * 0.060, 0.090, 0.086))  # Stulpe über dem Ärmel
+sleeves.append(beam("SleeveL", wrist_l + dir_l * 0.040, elbow_l + dir_l * 0.30, SLEEVE_W, SLEEVE_H, 0.008))
 
 glovemat = mat_glove("Glove")
 fabric = mat_fabric("Fabric")
 arms = {
-    "Gloves": merge("Gloves", [glove_r, glove_l], glovemat, 60),
-    "Sleeves": merge("Sleeves", [sleeve_r, sleeve_l], fabric, 60),
+    "Gloves": merge("Gloves", gloves, glovemat, 60),
+    "Sleeves": merge("Sleeves", sleeves, fabric, 60),
 }
 ref = box("ArmsRef", (0.01, 0.01, 0.01), RECV_CENTER, bevel=0)
 ref.data.materials.append(fabric)

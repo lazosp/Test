@@ -118,7 +118,7 @@ in Blender: Modellierung, gebackene PBR-Texturen (Farbe, Normal, Rauheit, Metall
 pip install bpy                                    # Blender als Python-Modul (Python 3.13)
 python tools/blender/build_ak47.py .               # volle Qualität (~10 min)
 python tools/blender/build_ak47.py . --quick       # schnelle Vorschau
-VM="0.5,-0.5,-0.8,3,-3" python tools/blender/build_ak47.py .   # Waffenposition (x,y,z,Gieren,Rollen)
+VM="0.42,-0.46,-0.55,4,-3" python tools/blender/build_ak47.py .   # Waffenposition (x,y,z,Gieren,Rollen)
 ```
 
 Oder in Blender: `blender -b -P tools/blender/build_ak47.py -- .`

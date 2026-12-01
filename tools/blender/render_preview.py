@@ -172,7 +172,7 @@ BOLT_EMPTY = [(0.00, 0.0), (0.69, 0.0), (0.75, 1.0), (0.765, 1.0), (0.785, 0.0),
 BOLT_TRAVEL = 0.38
 
 VM = cf(*DATA["ViewmodelOffset"]) @ deg(0, DATA["ViewmodelYaw"], DATA["ViewmodelRoll"])
-GUN_PARTS = ["Receiver", "Barrel", "Wood"]
+GUN_PARTS = [n for n in gun if n not in ("Mag", "Bolt")]  # alles, was fest am Griff hängt
 
 
 def place(objs_matrix):

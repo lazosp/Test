@@ -21,8 +21,8 @@ local MESH_OFFSET = CFrame.new(MeshData.ViewmodelOffset)
 	* CFrame.Angles(0, math.rad(MeshData.ViewmodelYaw), math.rad(MeshData.ViewmodelRoll))
 local offset = BASE_OFFSET
 
-local GLOVE = Color3.fromRGB(30, 30, 32)
-local SLEEVE = Color3.fromRGB(70, 78, 58)
+local GLOVE = Color3.fromRGB(12, 12, 13) -- schwarze Handschuhe
+local SLEEVE = Color3.fromRGB(16, 16, 18) -- schwarzer Anzug
 
 local Viewmodel = {}
 

@@ -351,8 +351,8 @@ def mat_glove(name):
     var = m.noise(m.obj, 40, 6)
     edge = m.edge_mask(0.003, 6, None)
     ao = m.ao(0.012)
-    col = m.mix(var, (0.055, 0.056, 0.060), (0.090, 0.090, 0.095))
-    col = m.mix(m.math("MULTIPLY", edge, 0.6), col, (0.11, 0.10, 0.095))  # abgenutzte Knöchel
+    col = m.mix(var, (0.010, 0.010, 0.011), (0.022, 0.022, 0.024))  # schwarzes Leder
+    col = m.mix(m.math("MULTIPLY", edge, 0.5), col, (0.05, 0.05, 0.052))  # abgenutzte Knöchel
     col = m.mix(m.math("SUBTRACT", 1.0, ao), col, (0.01, 0.01, 0.01))
     r = m.math("MULTIPLY_ADD", var, 0.15, 0.55)
     r = m.mixf(edge, r, 0.75)
@@ -369,9 +369,9 @@ def mat_fabric(name):
     weave = m.math("MULTIPLY", weave_a.outputs["Fac"], weave_b.outputs["Fac"])
     var = m.noise(m.obj, 25, 6)
     ao = m.ao(0.02)
-    col = m.mix(var, (0.10, 0.12, 0.17), (0.16, 0.19, 0.26))
-    col = m.mix(m.math("MULTIPLY", weave, 0.3), col, (0.05, 0.06, 0.085))
-    col = m.mix(m.math("SUBTRACT", 1.0, ao), col, (0.02, 0.025, 0.035))
+    col = m.mix(var, (0.012, 0.013, 0.015), (0.026, 0.028, 0.032))  # schwarzer Anzug
+    col = m.mix(m.math("MULTIPLY", weave, 0.3), col, (0.006, 0.006, 0.007))
+    col = m.mix(m.math("SUBTRACT", 1.0, ao), col, (0.003, 0.003, 0.004))
     return m.finish(col, m.math("MULTIPLY_ADD", var, 0.1, 0.82), 0.0, weave, 0.3)
 
 
@@ -729,7 +729,7 @@ CAM_POS = Vector((_cam_rbx.x, -_cam_rbx.z, _cam_rbx.y))
 
 print("Modelliere Hände (Roblox-Stil) ...")
 gloves, sleeves = [], []
-SLEEVE_W, SLEEVE_H = 0.080, 0.075
+SLEEVE_W, SLEEVE_H = 0.096, 0.090
 
 # --- Rechte Hand am Pistolengriff ------------------------------------
 CG = CT + A_G * 0.045  # Mitte des Griffs
@@ -740,7 +740,7 @@ gloves.append(beam("IndexR", (0.027, -0.012, -0.029), (0.011, 0.023, -0.038), 0.
 wrist_r = CG + X * 0.022 + A_G * 0.040
 elbow_r = CAM_POS + Vector((0.20, 0.0, -0.30))
 dir_r = (elbow_r - wrist_r).normalized()
-gloves.append(beam("CuffR", wrist_r - dir_r * 0.005, wrist_r + dir_r * 0.060, 0.098, 0.094))  # Stulpe über dem Ärmel
+gloves.append(beam("CuffR", wrist_r - dir_r * 0.005, wrist_r + dir_r * 0.060, 0.112, 0.108))  # Stulpe über dem Ärmel
 sleeves.append(beam("SleeveR", wrist_r + dir_r * 0.040, elbow_r + dir_r * 0.25, SLEEVE_W, SLEEVE_H, 0.008))
 
 # --- Linke Hand am Handschutz ----------------------------------------
@@ -755,11 +755,18 @@ gloves.append(obox("FingersL", (0.041, 0.302, 0.0), Z, Y, (0.046, 0.074, 0.030))
 wrist_l = HG_C + Vector((-0.042, -0.032, -0.032))
 elbow_l = CAM_POS + Vector((-0.10, 0.10, -0.42))
 dir_l = (elbow_l - wrist_l).normalized()
-gloves.append(beam("CuffL", wrist_l - dir_l * 0.005, wrist_l + dir_l * 0.060, 0.098, 0.094))  # Stulpe über dem Ärmel
+gloves.append(beam("CuffL", wrist_l - dir_l * 0.005, wrist_l + dir_l * 0.060, 0.112, 0.108))  # Stulpe über dem Ärmel
 sleeves.append(beam("SleeveL", wrist_l + dir_l * 0.040, elbow_l + dir_l * 0.30, SLEEVE_W, SLEEVE_H, 0.008))
 
 gloves_r = [o for o in gloves if o.name.endswith("R")]
 gloves_l = [o for o in gloves if o.name.endswith("L")]
+# Handschuhe insgesamt dicker: jedes Teil um die Mitte der Hand vergrößern (wächst nach außen)
+GLOVE_SCALE = 1.18
+for group, hand_center in ((gloves_r, CG), (gloves_l, HG_C)):
+    for o in group:
+        if o.name.startswith("Cuff"):
+            continue
+        o.data.transform(Matrix.Translation(hand_center) @ Matrix.Scale(GLOVE_SCALE, 4) @ Matrix.Translation(-hand_center))
 sleeves_r = [o for o in sleeves if o.name.endswith("R")]
 sleeves_l = [o for o in sleeves if o.name.endswith("L")]
 glovemat = mat_glove("Glove")

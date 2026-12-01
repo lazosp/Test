@@ -332,9 +332,13 @@ def mat_wood(name):
     col = m.mix(m.math("MULTIPLY", edge, 0.15), col, (0.20, 0.08, 0.035))  # abgegriffener Lack an Kanten
     col = m.mix(m.math("SUBTRACT", 1.0, ao), col, (0.03, 0.012, 0.006))
 
-    r = m.math("MULTIPLY_ADD", var, 0.12, 0.26)
+    dents = m.new("ShaderNodeTexVoronoi")
+    m.link(m.obj, dents.inputs["Vector"])
+    dents.inputs["Scale"].default_value = 140
+    dent = m.ramp(dents.outputs["Distance"], [(0.0, (0, 0, 0)), (0.08, (1, 1, 1))])  # kleine Dellen
+    r = m.math("MULTIPLY_ADD", var, 0.10, 0.20)  # glänzender Lack
     r = m.mixf(edge, r, 0.5)
-    height = m.math("MULTIPLY_ADD", grain, 0.15, m.math("MULTIPLY", pores, 0.25))
+    height = m.math("ADD", m.math("MULTIPLY_ADD", grain, 0.15, m.math("MULTIPLY", pores, 0.25)), m.math("MULTIPLY", dent, 0.35))
     return m.finish(col, r, 0.0, height, 0.15)
 
 
@@ -394,6 +398,13 @@ for side in (-1, 1):
     booly = _recv.modifiers.new("Dimple", "BOOLEAN")
     booly.operation = "DIFFERENCE"
     booly.object = cutter
+# Auswurföffnung rechts (echter Ausschnitt, dahinter sieht man den Verschlussträger)
+_port = box("PortCut", (0.008, 0.072, 0.012), (0.0158, 0.100, 0.0245), bevel=0.0015)
+_port.hide_render = True
+CUTTERS.append(_port)
+booly = _recv.modifiers.new("Port", "BOOLEAN")
+booly.operation = "DIFFERENCE"
+booly.object = _port
 add_bevel(_recv, 0.0026, 3)  # weiche Kanten wie beim gestanzten Blechgehäuse
 receiver.append(_recv)
 receiver.append(box("FrontTrunnion", (0.032, 0.040, 0.054), (0, 0.185, 0.011), bevel=0.0016))
@@ -407,17 +418,58 @@ receiver.append(cylinder("SpringButton", 0.0042, (0, -0.168, 0.037), (0, -0.160,
 # Visier hinten
 receiver.append(box("RearSightBase", (0.026, 0.050, 0.018), (0, 0.19, 0.046), bevel=0.0025))
 receiver.append(box("RearSightLeaf", (0.015, 0.050, 0.004), (0, 0.188, 0.057), rot=(3, 0, 0), bevel=0.001))
+for k in range(9):  # Entfernungsskala auf dem Kimmenblatt
+    details_extra = box("SightTick", (0.008 if k % 2 == 0 else 0.005, 0.0007, 0.0006),
+                        (0, 0.168 + k * 0.0045, 0.0595 - k * 0.00025), bevel=0)
+    receiver.append(details_extra)
 receiver.append(box("RearSightSlider", (0.021, 0.012, 0.008), (0, 0.192, 0.061), bevel=0.0015))
 receiver.append(box("RearSightNotch", (0.017, 0.005, 0.007), (0, 0.166, 0.060), bevel=0.001))
 # Sicherungshebel (rechts) & Spannhebel
 receiver.append(box("Selector", (0.003, 0.170, 0.010), (0.0165, 0.035, 0.020), bevel=0.0008, seg=2))
 receiver.append(box("SelectorTab", (0.004, 0.022, 0.016), (0.017, 0.112, 0.016), bevel=0.001))
 receiver.append(box("SelectorLever", (0.004, 0.012, 0.022), (0.017, -0.046, 0.011), bevel=0.001))
+for k in range(4):  # Riffeln am Sicherungshebel
+    receiver.append(box("SelectorRidge", (0.0012, 0.0015, 0.018), (0.0195, -0.051 + k * 0.0033, 0.011), bevel=0))
+# Abzugsbolzen links mit dem typischen gebogenen Haltedraht ("Schäferstab")
+for y, z in [(0.012, -0.010), (0.030, -0.012), (-0.020, -0.004)]:
+    receiver.append(cylinder("PinHead", 0.0026, (-0.0148, y, z), (-0.0165, y, z), 16, 0.0005))
+    receiver.append(cylinder("PinHead", 0.0022, (0.0148, y, z), (0.0160, y, z), 16, 0.0004))
+crook = catmull([(-0.0168, -0.020, -0.004), (-0.0170, -0.004, -0.006), (-0.0170, 0.012, -0.010),
+                 (-0.0170, 0.026, -0.016), (-0.0170, 0.034, -0.010), (-0.0168, 0.030, -0.012)], 6)
+receiver.append(sweep("RetainerSpring", crook, 0.0012, 0.0012, P_ROUND, xdir=(0, 0, 1)))
+
+
+def stamp(name, text, center, right_side, size=0.0042):
+    """Eingeprägte Schrift (leicht erhaben, wird ins Normal-Map gebacken)."""
+    cu = bpy.data.curves.new(name, "FONT")
+    cu.body = text
+    cu.size = size
+    cu.extrude = 0.00022
+    cu.align_x = "CENTER"
+    cu.align_y = "CENTER"
+    ob = bpy.data.objects.new(name, cu)
+    scene.collection.objects.link(ob)
+    if right_side:  # von rechts lesbar: Schrift läuft nach vorne (+Y)
+        basis = Matrix(((0, 0, 1), (1, 0, 0), (0, 1, 0)))
+    else:  # von links lesbar: Schrift läuft nach hinten (-Y)
+        basis = Matrix(((0, 0, -1), (-1, 0, 0), (0, 1, 0)))
+    m = basis.to_4x4()
+    m.translation = Vector(center)
+    ob.matrix_world = m
+    return ob
+
+
+# Markierungen wie beim Original: АВ (Dauerfeuer) / ОД (Einzelfeuer) neben dem Hebel,
+# Seriennummer & Baujahr links
+receiver.append(stamp("StampAB", "АВ", (0.0152, 0.120, 0.006), True))
+receiver.append(stamp("StampOD", "ОД", (0.0152, 0.120, -0.006), True))
+receiver.append(stamp("Serial", "ЕМ 4731   1974", (-0.0152, -0.090, -0.006), False, 0.0036))
+receiver.append(stamp("Factory", "▲", (-0.0152, -0.125, -0.006), False, 0.005))
 # Verschluss (eigenes Mesh "Bolt", fährt beim Schießen zurück)
 bolt.append(cylinder("ChargingStem", 0.0035, (0.015, 0.135, 0.037), (0.032, 0.135, 0.037)))
 bolt.append(cylinder("ChargingKnob", 0.0068, (0.030, 0.135, 0.037), (0.041, 0.135, 0.037), bevel=0.002))
-bolt.append(box("BoltCarrier", (0.004, 0.065, 0.012), (0.0150, 0.100, 0.031), bevel=0.0008, seg=2))
-receiver.append(box("EjectionPort", (0.0012, 0.070, 0.016), (0.0152, 0.098, 0.031), bevel=0))  # dunkle Öffnung
+bolt.append(box("BoltCarrier", (0.006, 0.068, 0.010), (0.0105, 0.100, 0.0245), bevel=0.0008, seg=2))
+bolt.append(box("BoltFace", (0.004, 0.010, 0.008), (0.0115, 0.140, 0.0245), bevel=0.0006, seg=2))
 # Nieten
 for side in (-1, 1):
     for y, z in [(0.085, -0.012), (0.100, -0.012), (0.045, -0.012), (0.060, -0.012),
@@ -438,7 +490,16 @@ receiver.append(box("LowerTang", (0.020, 0.060, 0.004), (0, -0.165, -0.026), rot
 barrel.append(cylinder("BarrelBase", 0.0135, (0, 0.200, 0.020), (0, 0.262, 0.020)))
 barrel.append(cylinder("Barrel", 0.0105, (0, 0.260, 0.020), (0, 0.624, 0.020)))
 barrel.append(box("Ferrule", (0.050, 0.010, 0.058), (0, 0.209, 0.013), bevel=0.0022))
-barrel.append(cylinder("GasTube", 0.0115, (0, 0.383, 0.063), (0, 0.434, 0.063)))
+_tube = cylinder("GasTube", 0.0115, (0, 0.383, 0.063), (0, 0.434, 0.063), bevel=0)
+for y in (0.392, 0.402, 0.412):  # Entlüftungslöcher
+    hole = cylinder("VentCut", 0.0022, (-0.02, y, 0.063), (0.02, y, 0.063), 12, 0)
+    hole.hide_render = True
+    CUTTERS.append(hole)
+    bm_ = _tube.modifiers.new("Vent", "BOOLEAN")
+    bm_.operation = "DIFFERENCE"
+    bm_.object = hole
+add_bevel(_tube, 0.0007, 2, 30)  # Bevel nach den Löchern
+barrel.append(_tube)
 barrel.append(box("GasBlock", (0.026, 0.030, 0.052), (0, 0.443, 0.041), bevel=0.003,
                   slant=((0, 0.450, 0.060), (0, 1, 1))))  # AKM: 45°-Schräge vorne oben
 receiver.append(box("GasTubeLever", (0.004, 0.014, 0.016), (0.018, 0.209, 0.060), bevel=0.001))
@@ -484,6 +545,11 @@ for s, w, h in [(-0.004, 0.029, 0.039), (0.02, 0.031, 0.042), (0.05, 0.032, 0.04
                 (0.100, 0.031, 0.043), (0.108, 0.028, 0.039), (0.113, 0.020, 0.028), (0.115, 0.010, 0.014)]:
     grip.append((CT + A_G * s, X, F_G, w, h))
 wood.append(loft("PistolGrip", grip, P_ROUND))
+for side in (-1, 1):  # Riffelung wie beim Bakelit-Griff
+    for k in range(5):
+        a = CT + A_G * 0.012 + X * side * 0.0152 + F_G * (-0.013 + k * 0.0065)
+        b = CT + A_G * 0.092 + X * side * 0.0152 + F_G * (-0.013 + k * 0.0065)
+        wood.append(sweep("GripRidge", [a, a.lerp(b, 0.5), b], 0.0016, 0.0028, P_ROUND, xdir=F_G))
 
 stock = [(-0.148, 0.004, 0.050, 0.029), (-0.20, -0.004, 0.056, 0.032), (-0.28, -0.019, 0.071, 0.034),
          (-0.36, -0.034, 0.089, 0.037), (-0.44, -0.049, 0.106, 0.039), (-0.505, -0.060, 0.119, 0.040),
@@ -518,6 +584,11 @@ for off in (-0.017, 0.017):  # Verstärkungsrippen
     rib = [(mag_point(phi) + mag_dir(phi) * off, X, mag_dir(phi), 0.0288, 0.007)
            for phi in [0.06 + (PHI_END - 0.1) * i / 30 for i in range(31)]]
     mag.append(loft("MagRib", rib, P_SQ))
+spine = [(mag_point(phi) - mag_dir(phi) * 0.0322, X, mag_dir(phi), 0.010, 0.004)
+         for phi in [0.03 + (PHI_END - 0.05) * i / 30 for i in range(31)]]
+mag.append(loft("MagSpine", spine, P_SQ))  # Rückenrippe
+mag.append(box("MagFrontLug", (0.012, 0.007, 0.008), mag_point(0.02) + mag_dir(0.02) * 0.034 + Vector((0, 0, 0.004)), bevel=0.001))
+mag.append(box("MagRearLug", (0.016, 0.005, 0.006), mag_point(0.02) - mag_dir(0.02) * 0.034 + Vector((0, 0, 0.002)), bevel=0.001))
 mag.append(loft("MagBase", [(mag_point(PHI_END - 0.004), X, mag_dir(PHI_END), 0.030, 0.069),
                             (mag_point(PHI_END + 0.022), X, mag_dir(PHI_END), 0.030, 0.068)], P_SQ))
 for o in mag:
@@ -584,11 +655,17 @@ def unwrap(ob, margin=0.004):
 
 
 print("Modelliere AK-47 ...")
+# Gehäuse-Kern (für die Ausrichtung im Spiel); alle Kleinteile kommen ins Mesh "Details"
+RECEIVER_CORE = {"Receiver", "FrontTrunnion", "DustCover", "CoverRib", "SpringButton", "RearSightBase",
+                 "Rivet", "PinHead", "RetainerSpring", "StampAB", "StampOD", "Serial", "Factory"}
+receiver_core = [o for o in receiver if o.name.split(".")[0] in RECEIVER_CORE]
+receiver_details = [o for o in receiver if o.name.split(".")[0] not in RECEIVER_CORE]
 steel = mat_steel("Steel")
 steel_mag = mat_steel("MagSteel", base=(0.030, 0.029, 0.029), wear=(0.18, 0.18, 0.19), rough=0.48)
 woodmat = mat_wood("Wood")
 gun = {
-    "Receiver": merge("Receiver", receiver, steel),
+    "Receiver": merge("Receiver", receiver_core, steel),
+    "Details": merge("Details", receiver_details, steel),
     "Barrel": merge("Barrel", barrel, steel),
     "Wood": merge("Wood", wood, woodmat, 50),
     "Mag": merge("Mag", mag, steel_mag),
@@ -869,6 +946,16 @@ if RENDER:
     cam.location = (0.85, 1.35, 0.42)
     look_at(cam, (0, 0.10, -0.04))
     render(os.path.join(ROOT, "docs/ak47-render-front.png"))
+
+    # Nahaufnahme: Gehäuse rechts (Auswurföffnung, Sicherungshebel, Prägungen, Nieten)
+    cam_data.lens = 60
+    cam.location = (0.34, 0.16, 0.10)
+    look_at(cam, (0, 0.05, 0.0))
+    render(os.path.join(ROOT, "docs/ak47-render-detail-right.png"))
+    # Nahaufnahme: Gehäuse links (Seriennummer, Haltedraht, Griff-Riffelung)
+    cam.location = (-0.34, 0.02, 0.06)
+    look_at(cam, (0, -0.02, -0.02))
+    render(os.path.join(ROOT, "docs/ak47-render-detail-left.png"))
 
     # 2) First Person – genau wie im Spiel (Viewmodel-Offset & FOV aus dem Code)
     for ob in arms.values():
